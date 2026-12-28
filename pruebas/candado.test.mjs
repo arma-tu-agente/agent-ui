@@ -31,7 +31,7 @@ describe('por internet, todo pide la clave', () => {
     const { o, yo } = await publicada(), id = crypto.randomUUID();
     assert.equal((await yo.post('/api/mensajes', { id, texto: 'x' }, { Origin: 'https://pagina-ajena.example' })).status, 403); assert.equal((await yo.pide('/api/mensajes', { metodo: 'POST', cabeceras: { 'Content-Type': 'application/json' }, cuerpo: JSON.stringify({ id, texto: 'x' }) })).status, 403);
     assert.equal((await yo.form('/entrar', { clave: CLAVE }, { Origin: 'https://pagina-ajena.example' })).status, 403); assert.equal((await yo.post('/api/mensajes', 'x'.repeat(20000))).status, 413);
-    assert.equal((await desde(o, '198.51.100.3', { galleta: yo.galleta }).pide('//')).status, 400, '«//» no bota la pantalla'); assert.equal((await yo.get('/api/agentes')).status, 200);
+    assert.equal((await desde(o, '198.51.100.3', { galleta: yo.galleta }).pide('//')).status, 400, '«//» responde 400, no un error'); assert.equal((await yo.get('/api/agentes')).status, 200);
     for (const r of ['/../candado.mjs', '/..%2Fservidor.mjs', '/%2e%2e%2fajustes.mjs', '/.git/config', '/candado/clave.json']) assert.ok([400, 404].includes((await yo.get(r)).status), r);
   });
 });

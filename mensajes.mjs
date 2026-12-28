@@ -12,8 +12,16 @@ const CARD = /^[a-z0-9][a-z0-9-]{0,39}$/;
 export const esCard = (c) => !!c && typeof c === 'object' && CARD.test(c.id ?? '') && CARD.test(c.area ?? '') && typeof c.etiqueta === 'string' && c.etiqueta.length <= 400;
 export const dormir = (ms) => new Promise((ok) => setTimeout(ok, ms));
 export function sello(f = new Date()) { const m = -f.getTimezoneOffset(), dd = (n) => String(Math.trunc(Math.abs(n))).padStart(2, '0'); return `${new Date(+f + m * 6e4).toISOString().slice(0, 19)}${m < 0 ? '-' : '+'}${dd(m / 60)}:${dd(m % 60)}`; }
-// deja los saltos de línea; saca lo que no se ve (controles y marcas que dan vuelta el texto)
-export const limpio = (t) => String(t).toWellFormed().replace(/\r\n?/g, '\n').replace(/\t/g, ' ').replace(/[\u0000-\u0009\u000b-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, '').trim();
+// Lo que no se ve y sirve para esconder texto o simular otro mensaje: los caracteres de formato (\p{Cf}: ancho cero, marcas que dan vuelta el texto, «etiquetas»),
+// los controles C1, los selectores de variación que no son de emoji y un puñado de rellenos invisibles. Los separadores de línea y de párrafo (U+2028, U+2029) pasan a ser un espacio.
+// Se cuidan los emojis compuestos: el pegamento (U+200D) solo entre dos pictogramas, y las tres banderas que se escriben con etiquetas (Inglaterra, Escocia y Gales).
+const INVISIBLE = /(\u{1F3F4}\u{E0067}\u{E0062}(?:\u{E0065}\u{E006E}\u{E0067}|\u{E0073}\u{E0063}\u{E0074}|\u{E0077}\u{E006C}\u{E0073})\u{E007F})|((?<=[\p{Extended_Pictographic}\uFE0F\u{1F3FB}-\u{1F3FF}])\u200D(?=\p{Extended_Pictographic}))|\p{Cf}|[\u0080-\u009f\u034f\u115f\u1160\u17b4\u17b5\u3164\uffa0\ufe00-\ufe0d]|[\u{E0100}-\u{E01EF}]/gu;
+export const sinInvisibles = (t) => String(t).toWellFormed().replace(/[\u2028\u2029]/g, ' ').replace(INVISIBLE, (m, bandera, pegamento) => bandera ?? pegamento ?? '');
+// deja los saltos de línea; saca lo que no se ve (controles y todo lo de arriba)
+export const limpio = (t) => sinInvisibles(String(t).toWellFormed().replace(/\r\n?/g, '\n').replace(/\t/g, ' ').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '')).trim();
+// agent-ui no muestra archivos. Si su carpeta de datos es la de Mi oficina y un mensaje trae archivos, acá se lee qué son y cómo se llaman, para que no llegue una burbuja vacía.
+const ARCHIVO_ES = { imagen: 'Imagen', audio: 'Audio', video: 'Video', pdf: 'PDF', html: 'Vista' };
+const conArchivos = (o) => [o.texto, ...(Array.isArray(o.adjuntos) ? o.adjuntos.slice(0, 5) : []).filter((a) => a && Object.hasOwn(ARCHIVO_ES, a.clase) && typeof a.nombre === 'string').map((a) => `[${ARCHIVO_ES[a.clase]}: ${limpio(a.nombre).replace(/\s+/g, ' ').slice(0, 120)}]`)].filter(Boolean).join('\n');
 
 let cache = { k: null, v: null };
 export function lee() {
@@ -23,7 +31,7 @@ export function lee() {
   const mensajes = new Map(), vistos = [];
   L.forEach((l, i) => { let o; try { o = JSON.parse(l); } catch { return; } if (!o || typeof o.id !== 'string') return;
     if (typeof o.visto === 'string') { const m = mensajes.get(o.id); if (m && !m.visto) { m.visto = o.visto; vistos.push({ n: i + 1, id: o.id, visto: o.visto }); } }
-    else if (typeof o.texto === 'string' && ['dueno', 'agente'].includes(o.de) && typeof o.cuando === 'string' && !mensajes.has(o.id)) mensajes.set(o.id, { n: i + 1, id: o.id, cuando: o.cuando, de: o.de, firma: String(o.firma ?? ''), texto: o.texto, visto: null, con: esCon(o.con) ? o.con : CON, ...(esCard(o.card) ? { card: { id: o.card.id, area: o.card.area, etiqueta: o.card.etiqueta } } : {}) }); });
+    else if (typeof o.texto === 'string' && ['dueno', 'agente'].includes(o.de) && typeof o.cuando === 'string' && !mensajes.has(o.id)) mensajes.set(o.id, { n: i + 1, id: o.id, cuando: o.cuando, de: o.de, firma: String(o.firma ?? ''), texto: conArchivos(o), visto: null, con: esCon(o.con) ? o.con : CON, ...(esCard(o.card) ? { card: { id: o.card.id, area: o.card.area, etiqueta: o.card.etiqueta } } : {}) }); });
   const v = { total: L.length, mensajes: [...mensajes.values()], vistos }; cache = { k, v }; return v;
 }
 export function agrega(o) {
