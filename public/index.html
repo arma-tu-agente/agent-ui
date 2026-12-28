@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1630">
+<title>Tus agentes</title>
+<link rel="icon" type="image/png" href="/arte/retrato-agente.png">
+<link rel="preload" href="/fuentes/Nunito.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="/agente.css">
+<link rel="stylesheet" href="/panel.css">
+<link rel="stylesheet" href="/metas.css">
+</head>
+<body>
+<header id="barra">
+  <span class="marca">AGENT <b>UI</b></span>
+  <div class="mandos"><button type="button" id="btn-grabar" aria-pressed="false" title="Muestra datos inventados, para grabar o mostrar la pantalla">Grabar</button></div>
+</header>
+<main id="pantalla" tabindex="-1"><p class="cargando">Abriendo…</p></main>
+<div id="modulo" hidden></div>
+<div id="aviso" role="status" aria-live="polite"></div>
+<script type="module" src="/agente.js"></script>
+</body>
+</html>

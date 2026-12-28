@@ -1,0 +1,5 @@
+{"id":"00000000-0000-4000-8000-000000000009","cuando":"{{HOY}}T08:55:00-03:00","de":"agente","firma":"Tu agente","texto":"¡Hola! Todo esto es un ejemplo. Toca «Ventas» acá arriba para ver una conversación con sus cards."}
+{"id":"00000000-0000-4000-8000-000000000001","cuando":"{{HOY}}T08:58:00-03:00","de":"dueno","firma":"Tu nombre","texto":"Hola, ¿cómo vamos con el colegio?","con":"ventas"}
+{"id":"00000000-0000-4000-8000-000000000001","visto":"{{HOY}}T08:58:30-03:00"}
+{"id":"00000000-0000-4000-8000-000000000002","cuando":"{{HOY}}T09:00:00-03:00","de":"agente","firma":"Ventas","texto":"Todavía no responden. Te dejé en el panel un mensaje corto para retomarlo, y dos preguntas del taller.","con":"ventas"}
+{"id":"00000000-0000-4000-8000-000000000003","cuando":"{{HOY}}T09:01:00-03:00","de":"agente","firma":"Pastelería","texto":"Los pedidos de hoy están en el horno. Falta tu respuesta por la torta del sábado.","con":"pasteleria"}

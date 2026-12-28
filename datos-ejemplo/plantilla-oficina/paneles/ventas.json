@@ -1,0 +1,39 @@
+{
+ "publicado": "{{HOY}}T09:00:00-03:00",
+ "areas": [
+  {
+   "id": "ventas",
+   "titulo": "Ventas",
+   "cards": [
+    {
+     "id": "seguimiento-colegio",
+     "titulo": "Seguimiento a la propuesta del colegio",
+     "detalle": "Pasaron 5 días sin respuesta. Tengo un mensaje corto listo.",
+     "pregunta": "¿Lo mando hoy?"
+    },
+    {
+     "id": "precio-enero",
+     "titulo": "Precio del taller de enero",
+     "pregunta": "¿Con cuál partimos?",
+     "opciones": [
+      "Lanzamiento",
+      "Normal"
+     ],
+     "modo": "una"
+    }
+   ]
+  },
+  {
+   "id": "taller",
+   "titulo": "Taller",
+   "cards": [
+    {
+     "id": "cupos",
+     "titulo": "Cupos del taller",
+     "detalle": "Van 3 de 10 inscritos.",
+     "pregunta": "¿Abro la lista de espera?"
+    }
+   ]
+  }
+ ]
+}

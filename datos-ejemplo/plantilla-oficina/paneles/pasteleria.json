@@ -1,0 +1,17 @@
+{
+ "publicado": "{{HOY}}T09:00:00-03:00",
+ "areas": [
+  {
+   "id": "pedidos",
+   "titulo": "Pedidos",
+   "cards": [
+    {
+     "id": "torta-sabado",
+     "titulo": "Torta para el sábado",
+     "detalle": "Piden cambiar chocolate por frutilla.",
+     "pregunta": "¿Acepto el cambio?"
+    }
+   ]
+  }
+ ]
+}

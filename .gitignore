@@ -1,0 +1,7 @@
+# lo que agent-ui genera al correr
+datos-ejemplo/oficina/
+*.log
+.DS_Store
+node_modules/
+.env
+.env.*
