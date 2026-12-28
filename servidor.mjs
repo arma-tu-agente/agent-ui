@@ -3,7 +3,7 @@
 // Si la expones a internet con un túnel, pon tu dominio en OFICINA_PUBLICO: desde ahí todo pide la clave (candado.mjs). En este computador no pide clave.
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import crypto from 'node:crypto';
 import { agentes, delDueno, esCon, esId, limpio, nuevos, sello, pinta as pintaAgente, CON, COLORES, MAX } from './mensajes.mjs';
-import { sesion, entra, crea, cierra, frenado, pEntrar, pCrear } from './candado.mjs';
+import { sesion, entra, crea, cierra, frenado, red, aparatoDe, pEntrar, pCrear } from './candado.mjs';
 import { leeMetas, ejemplo as metasEjemplo } from './metas.mjs';
 import { publicado, respuestas, conEstado, busca, anota, huella, ejemplo as panelEjemplo, DECISION, MASINFO } from './paneles.mjs';
 import { PUERTO, PUBLICO, DATOS } from './ajustes.mjs';
@@ -11,13 +11,23 @@ const HOST = '127.0.0.1', PUB = path.join(path.dirname(fileURLToPath(import.meta
 const TIPO = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.ttf': 'font/ttf', '.svg': 'image/svg+xml' };
 const SEGURO = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin', 'X-Frame-Options': 'DENY', 'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self' blob:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" };
 const manda = (res, codigo, cuerpo, tipo = 'application/json; charset=utf-8', extra = {}) => { res.writeHead(codigo, { 'Content-Type': tipo, 'Cache-Control': 'no-store', ...SEGURO, ...extra }); res.end(typeof cuerpo === 'string' || Buffer.isBuffer(cuerpo) ? cuerpo : JSON.stringify(cuerpo)); };
-const cuerpo = (req, tope = 4096) => new Promise((ok, mal) => { let n = 0; const p = []; req.on('data', (d) => { n += d.length; if (n > tope) { p.length = 0; mal(Object.assign(new Error('muy largo'), { codigo: 413 })); } else p.push(d); }); req.on('end', () => ok(Buffer.concat(p).toString('utf8'))); req.on('error', mal); });
+// Un pedido (JSON o formulario) tiene 15 segundos para terminar de llegar; si no, se responde 408 y se corta. Así nadie deja un pedido a medias esperando su momento.
+// OFICINA_PRUEBA_CUERPO_MS: solo para las pruebas.
+const PLAZO_CUERPO = Number(process.env.OFICINA_PRUEBA_CUERPO_MS) || 15000;
+const cuerpo = (req, tope = 4096) => new Promise((ok, mal) => {
+  let n = 0; const p = [], reloj = setTimeout(() => { p.length = 0; mal(Object.assign(new Error('tardó demasiado'), { codigo: 408 })); setTimeout(() => req.destroy(), 250).unref(); }, PLAZO_CUERPO);
+  req.on('data', (d) => { n += d.length; if (n > tope) { p.length = 0; clearTimeout(reloj); mal(Object.assign(new Error('muy largo'), { codigo: 413 })); } else p.push(d); });
+  req.on('end', () => { clearTimeout(reloj); ok(Buffer.concat(p).toString('utf8')); }); req.on('error', (e) => { clearTimeout(reloj); mal(e); });
+});
+// por internet, la sesión se mira de nuevo después de recibir el pedido: si se cerró en el camino, no se ejecuta
+const vigente = (req) => !req.publico || Boolean(sesion(req));
 const origenOk = (req) => { const o = req.headers.origin; return req.publico ? o === `https://${PUBLICO}` : !o || MIOS.has(o.replace(/^http:\/\//, '')); };
 // los mismos controles para todo lo que escribe: tipo, origen, tamaño y campos. Devuelve null si ya respondió que no.
 async function recibe(req, res, campos, tope) {
   if (!/^application\/json\b/.test(req.headers['content-type'] ?? '')) return manda(res, 415, { error: 'Solo JSON' }), null;
   if (!origenOk(req)) return manda(res, 403, { error: 'Origen no permitido' }), null;
-  let d; try { d = JSON.parse(await cuerpo(req, tope)); } catch (e) { return manda(res, e.codigo ?? 400, { error: 'No se pudo leer' }), null; }
+  let d; try { d = JSON.parse(await cuerpo(req, tope)); } catch (e) { return manda(res, e.codigo ?? 400, { error: e.codigo === 408 ? 'El pedido tardó demasiado en llegar' : 'No se pudo leer' }, undefined, e.codigo === 408 ? { Connection: 'close' } : {}), null; }
+  if (!vigente(req)) return manda(res, 401, { error: 'Falta la clave' }), null;
   if (!d || typeof d !== 'object' || Array.isArray(d) || Object.keys(d).some((k) => !campos.includes(k))) return manda(res, 400, { error: 'Campos no válidos' }), null;
   return d;
 }
@@ -69,16 +79,16 @@ const FORM = { 'Content-Security-Policy': SEGURO['Content-Security-Policy'].repl
 const LIBRES = new Set(['/candado.css', '/candado.js', '/fuentes/Nunito.ttf', '/fuentes/Silkscreen-Regular.ttf']);
 // Lo que llega de internet. Devuelve true si ya respondió; false si hay sesión y puede seguir.
 async function puerta(req, res, ruta) {
-  const ip = String(req.headers['cf-connecting-ip'] ?? 'sin'), html = 'text/html; charset=utf-8', irse = (a, galleta) => { manda(res, 303, '', html, { Location: a, ...(galleta ? { 'Set-Cookie': galleta } : {}), ...FORM }); return true; };
+  const ip = red(req.headers['cf-connecting-ip'] ?? 'sin'), ap = aparatoDe(req), html = 'text/html; charset=utf-8', irse = (a, galleta) => { manda(res, 303, '', html, { Location: a, ...(galleta ? { 'Set-Cookie': galleta } : {}), ...FORM }); return true; };
   if (LIBRES.has(ruta) && req.method === 'GET') return false;
   const s = sesion(req);
   if (req.method === 'POST' && ['/entrar', '/crear-clave', '/salir'].includes(ruta)) {
     if (req.headers.origin !== `https://${PUBLICO}` || !/^application\/x-www-form-urlencoded\b/.test(req.headers['content-type'] ?? '')) return manda(res, 403, 'No', 'text/plain; charset=utf-8'), true;
     if (ruta === '/salir') return irse('/entrar', s ? cierra(s) : null);
-    const pag = ruta === '/entrar' ? pEntrar : pCrear; if (frenado(ip)) return manda(res, 429, pag('Muchos intentos. Espera 15 minutos.'), html, FORM), true;
+    const pag = ruta === '/entrar' ? pEntrar : pCrear, muchos = (corto) => (manda(res, 429, pag(corto ? 'Hay muchos intentos a la vez. Prueba de nuevo en unos segundos.' : 'Muchos intentos. Espera 15 minutos.'), html, { ...FORM, 'Retry-After': corto ? '5' : '900' }), true); if (frenado(ip, ap)) return muchos(false);
     const q = new URLSearchParams(await cuerpo(req));
-    if (ruta === '/entrar') { const g = await entra(q.get('clave'), ip); return g ? irse('/', g) : (manda(res, 401, pEntrar('Esa clave no es. Prueba de nuevo.'), html, FORM), true); }
-    const c = await crea(q.get('token'), q.get('clave'), q.get('otra'), ip); return c.galleta ? irse('/', c.galleta) : (manda(res, 400, pCrear(c.error), html, FORM), true);
+    if (ruta === '/entrar') { const g = await entra(q.get('clave'), ip, ap); return g.frenado ? muchos(g.corto) : g.galleta ? irse('/', g.galleta) : (manda(res, 401, pEntrar('Esa clave no es. Prueba de nuevo.'), html, FORM), true); }
+    const c = await crea(q.get('token'), q.get('clave'), q.get('otra'), ip); return c.frenado ? muchos(c.corto) : c.galleta ? irse('/', c.galleta) : (manda(res, 400, pCrear(c.error), html, FORM), true);
   }
   if (req.method === 'GET' && ruta === '/entrar') return s ? irse('/') : (manda(res, 200, pEntrar(), html, FORM), true);
   if (req.method === 'GET' && ruta === '/crear-clave') return manda(res, 200, pCrear(), html, FORM), true;
@@ -91,7 +101,8 @@ http.createServer(async (req, res) => {
   try {
     const deRed = Boolean(req.headers['cf-connecting-ip'] || req.headers['cf-ray'] || req.headers['x-forwarded-for']); req.publico = Boolean(PUBLICO) && req.headers.host === PUBLICO;
     if (req.publico !== deRed || (!req.publico && !MIOS.has(req.headers.host ?? ''))) return manda(res, 403, { error: 'No' });   // corta páginas ajenas que apunten a este puerto
-    const u = new URL(req.url, `http://${HOST}`), ruta = decodeURIComponent(u.pathname);
+    let u; try { u = new URL(req.url, `http://${HOST}`); } catch { return manda(res, 400, { error: 'No' }); }   // «//» y parecidas no son una dirección
+    const ruta = decodeURIComponent(u.pathname);
     if (req.publico) { res.setHeader('Strict-Transport-Security', 'max-age=31536000'); res.setHeader('X-Robots-Tag', 'noindex, nofollow'); if (await puerta(req, res, ruta)) return; }
     if (ruta === '/api/mensajes') return await mensajes(req, res, u);
     if (ruta === '/api/panel') return await panel(req, res, u);   // el panel del agente elegido; la puerta ya pidió la clave
@@ -104,3 +115,5 @@ http.createServer(async (req, res) => {
     return manda(res, 200, fs.readFileSync(f), t, { 'Cache-Control': /\.(png|ttf|jpg)$/.test(f) ? 'private, max-age=3600' : 'private, no-cache' });
   } catch (e) { if (e instanceof URIError || e.codigo) return res.headersSent || manda(res, e.codigo ?? 400, { error: 'No' }); console.error(new Date().toISOString(), e); if (!res.headersSent) manda(res, 500, { error: 'Algo falló al leer' }); }
 }).listen(PUERTO, HOST, () => console.log(`agent-ui en http://${HOST}:${PUERTO} · PID ${process.pid}`));
+// Solo para las pruebas (OFICINA_PRUEBA_ATADA): se apaga cuando termina quien la prendió (se le cierra la entrada), así no quedan pantallas de prueba corriendo solas.
+if (process.env.OFICINA_PRUEBA_ATADA) { const chao = () => process.exit(0); process.stdin.on('end', chao); process.stdin.on('close', chao); process.stdin.on('error', chao); process.stdin.resume(); }

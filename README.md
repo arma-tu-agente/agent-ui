@@ -105,6 +105,10 @@ Todo es opcional y va antes de `node servidor.mjs`, como `OFICINA_DUENO` más ar
 
 Desde internet siempre pide clave. La creas con un enlace de un solo uso, que dura 24 horas: `OFICINA_PUBLICO=tu.dominio node candado.mjs enlace` (con tu `OFICINA_DATOS`, si la cambiaste). Mientras no la crees, el dominio no muestra nada.
 
+- **Intentos:** 5 por dirección cada 15 minutos (una red IPv6 cuenta como una sola). Muchos intentos desde muchas direcciones no te dejan afuera: van más lento, y tu aparato de siempre no hace esa fila.
+- **Sesión:** dura 30 días. Al cerrarla, un pedido que venía en camino ya no se ejecuta.
+- **Pruebas:** `node --test pruebas/*.test.mjs` prende pantallas de prueba en puertos libres, con datos temporales, y las apaga al terminar.
+
 ## Si algo falla
 
 - **Sale `EADDRINUSE`:** ya hay algo en ese puerto. Ciérralo o parte con otro: `OFICINA_PUERTO=3080 node servidor.mjs`, y abre <http://127.0.0.1:3080>.
