@@ -17,33 +17,78 @@ Es la pestaña «Agente» de [mi-oficina](https://github.com/arma-tu-agente/mi-o
 
 ## Pártelo en 5 minutos
 
-Necesitas un Mac, [Node](https://nodejs.org) 22.13 o más nuevo y Git. No hay nada más que instalar.
-
-En la Terminal:
+Necesitas un Mac, [Node](https://nodejs.org) 22.13 o más nuevo y Git. No hay nada más que instalar. En la Terminal:
 
 ```bash
 git clone https://github.com/arma-tu-agente/agent-ui.git
 cd agent-ui
-OFICINA_DUENO="Tu nombre" node servidor.mjs
+node servidor.mjs
 ```
 
 Abre <http://127.0.0.1:3068>. Vas a ver una pastelería inventada: son datos de ejemplo, para que mires todo sin miedo. Deja esa ventana de la Terminal abierta; para apagarla, `Control + C`.
 
-## Conecta tu agente
-
-Con la pantalla prendida, abre tu agente en Claude Code, en este mismo computador, y pégale esto (cambia la ruta por la tuya):
-
-> Conéctate a mi pantalla. Está en `../agent-ui`. Lee su `CONECTAR-UN-AGENTE.md`, anótate como `mi-agente` y quédate escuchando. Cada vez que te llegue un mensaje, respóndeme y vuelve a escuchar.
-
-Por debajo usa los mismos tres comandos que mi-oficina, desde la carpeta de agent-ui:
+## Hazla tuya: nombre, colores y equipo
 
 ```bash
+cp ejemplo.env .env
+open -e .env
+```
+
+Cambia lo que quieras y guarda. Por ejemplo:
+
+```bash
+OFICINA_NOMBRE="Taller Sur"
+OFICINA_DUENO="Marta"
+OFICINA_EQUIPO="Marta, Diego, Rosa"
+OFICINA_COLOR="#ffb35c"
+OFICINA_COLOR2="#8fd3c8"
+OFICINA_DATOS="~/mis-datos"
+```
+
+Apaga la pantalla con `Control + C` y préndela de nuevo con `node servidor.mjs`. Con tu propia carpeta en `OFICINA_DATOS` ya no se ve la pastelería: parte vacía.
+
+- **Los colores** van entre comillas y tienen que ser claros, porque el fondo es oscuro. Si uno no se lee, queda el de fábrica y te lo dice al partir.
+- **El color de cada agente** se elige en la pantalla: clic derecho sobre su ficha. En el teléfono, mantenla apretada y suéltala.
+- **El equipo:** cada persona elige quién es, arriba a la derecha, una vez por aparato. Sus mensajes salen con su nombre y el agente sabe quién le habla.
+
+**Ojo:** todo el equipo ve lo mismo y usa la misma clave. El nombre lo elige cada uno, así que ordena la conversación, pero no prueba quién fue. Si necesitas una clave y chats propios para cada persona, eso lo trae [mi-oficina](https://github.com/arma-tu-agente/mi-oficina) en su versión de equipo.
+
+## Conecta tu agente
+
+Con la pantalla prendida, abre tu agente en Claude Code, **en este mismo computador**, y pégale esto (cambia la ruta por la tuya):
+
+> Conéctate a mi pantalla. Está en `../agent-ui`. Lee su `CONECTAR-UN-AGENTE.md`, anótate como `mi-agente` y quédate escuchando en segundo plano. Cada vez que te llegue un mensaje, respóndeme ahí y vuelve a escuchar.
+
+Por debajo usa tres comandos, desde la carpeta de agent-ui:
+
+```bash
+# 1 · se anota, una sola vez
 node chat.mjs conectar mi-agente "Mi agente" "De qué se ocupa"
+
+# 2 · escucha: espera tu mensaje, lo imprime y termina. Hay que lanzarlo de nuevo cada vez
 node chat.mjs esperar --agente mi-agente
+
+# 3 · responde
 echo "Hola, ya estoy acá" | node chat.mjs responder --agente mi-agente
 ```
 
-El segundo se queda esperando hasta que le escribas. Elige su ficha en la pantalla y salúdalo. El detalle de cards y metas está en [CONECTAR-UN-AGENTE.md](CONECTAR-UN-AGENTE.md).
+Elige su ficha en la pantalla y salúdalo. Si el punto está verde, te está escuchando. Para sumar otro agente, repite con otro nombre: `ventas`, `soporte`, el que quieras. El primero de la fila, «Tu agente», viene de fábrica: para usarlo, corre los comandos 2 y 3 sin `--agente`, y ponle nombre con `OFICINA_AGENTE`. El detalle de cards y metas está en [CONECTAR-UN-AGENTE.md](CONECTAR-UN-AGENTE.md).
+
+La primera vez, Claude Code te pide permiso para correr `node chat.mjs`. Acéptalo para siempre en esa carpeta: si no, se queda esperando tu sí en cada mensaje.
+
+## Ábrela desde el teléfono
+
+La pantalla solo se abre en su computador. Para entrar desde el teléfono, o desde los otros computadores del equipo, necesita una dirección con HTTPS y una clave:
+
+1. **Consigue la dirección** con un túnel. [TUNEL.md](TUNEL.md) explica dos caminos: Cloudflare, con un dominio, o Tailscale, sin dominio.
+2. **Ponla en `.env`**, sin `https://`: `OFICINA_PUBLICO="agentes.tuempresa.cl"`. Apaga la pantalla y préndela de nuevo.
+3. **Crea la clave.** En otra ventana de la Terminal, en esta carpeta: `node candado.mjs enlace`. Abre el enlace que te muestra y elige una clave de 12 letras o más. El enlace sirve una vez y dura 24 horas.
+4. **Compruébala** antes de contarle a nadie: `node comprueba.mjs https://agentes.tuempresa.cl`.
+5. **En cada teléfono**, abre la dirección, entra con la clave y elige quién eres. En iPhone: Compartir, «Agregar a inicio», y queda como una app.
+
+Para cambiar la clave, o si alguien deja el equipo, repite el paso 3: la clave nueva cierra todas las sesiones.
+
+El computador no se puede dormir: si se duerme, la pantalla se cae para todos. Enchufado y con la tapa abierta, pártela así: `caffeinate -is node servidor.mjs`.
 
 ## Cómo se une con los otros dos
 
@@ -86,31 +131,48 @@ Tres cosas que conviene saber:
 ## Dónde quedan tus datos
 
 - **En tu computador:** el chat, tus respuestas y las metas quedan en `datos-ejemplo/oficina`, que no se sube a GitHub. Para usar tu propia carpeta, define `OFICINA_DATOS`.
-- **La pantalla no manda nada afuera** y solo se abre desde tu computador, salvo que tú la publiques en internet, con clave.
+- **La pantalla no manda nada afuera** y solo se abre desde tu computador, salvo que tú la publiques en internet, con clave. Si usas un túnel de Cloudflare, el tráfico pasa por sus servidores.
 - **Lo que sí sale:** tu agente corre en Claude Code: lo que lee para trabajar, incluidos tus mensajes, lo procesa Claude en internet, con tu cuenta.
 
 ## Configurar
 
-Todo es opcional y va antes de `node servidor.mjs`, como `OFICINA_DUENO` más arriba:
+Va en `.env`, o antes del comando: `OFICINA_PUERTO=3080 node servidor.mjs`. Lo que escribes en la Terminal manda sobre el `.env`. Todo es opcional.
 
 | Variable | Qué es | Por defecto |
 |---|---|---|
+| `OFICINA_NOMBRE` | el nombre de la pantalla, hasta 24 letras | «AGENT UI» |
 | `OFICINA_DUENO` | tu nombre | «Tu nombre» |
+| `OFICINA_EQUIPO` | las personas que la usan, separadas por coma, hasta 12 | vacío: una sola persona |
+| `OFICINA_AGENTE` | el nombre del agente principal | «Tu agente» |
+| `OFICINA_COLOR` y `OFICINA_COLOR2` | tus dos colores | `"#ff3d8e"` y `"#6ec6f2"` |
 | `OFICINA_DATOS` | tu carpeta de datos | `datos-ejemplo/oficina` |
 | `OFICINA_PUERTO` | el puerto | 3068 |
-| `OFICINA_PUBLICO` | el dominio, si la publicas en internet con un túnel de Cloudflare | vacío: solo este computador |
+| `OFICINA_PUBLICO` | el nombre de tu dirección, si la abres a internet | vacío: solo este computador |
+| `OFICINA_TUNEL` | `cloudflare`, u `otro` si usas Caddy o nginx. Tailscale se reconoce solo | `cloudflare` |
 | `OFICINA_CANDADO` | dónde se guarda la huella de tu clave | `<OFICINA_DATOS>/candado` |
 | `OFICINA_DOMINIO_UI` | el dominio de las pantallas propias de tus agentes | vacío: no se aceptan |
 | `OFICINA_CANAL_YT` | tu canal de YouTube, para la meta de suscriptores | vacío |
 
-Desde internet siempre pide clave. La creas con un enlace de un solo uso, que dura 24 horas: `OFICINA_PUBLICO=tu.dominio node candado.mjs enlace` (con tu `OFICINA_DATOS`, si la cambiaste). Mientras no la crees, el dominio no muestra nada.
+Desde internet siempre pide clave. Mientras no la crees, esa dirección no muestra nada. **En el computador donde corre no pide clave:** quien lo use, entra.
 
 - **Intentos:** 5 por dirección cada 15 minutos (una red IPv6 cuenta como una sola). Muchos intentos desde muchas direcciones no te dejan afuera: van más lento, y tu aparato de siempre no hace esa fila.
 - **Sesión:** dura 30 días. Al cerrarla, un pedido que venía en camino ya no se ejecuta.
 - **Pruebas:** `node --test pruebas/*.test.mjs` prende pantallas de prueba en puertos libres, con datos temporales, y las apaga al terminar.
+- **Antes de publicar cambios tuyos:** `node privacidad.mjs` busca rutas de tu computador, correos, teléfonos y claves en los archivos y en la historia de git.
+
+## Lo que todavía no trae
+
+- **Llamar por voz a tu agente**, y mandarle fotos, audios o archivos. Eso está en mi-oficina.
+- **Avisos en el teléfono** con la pantalla cerrada.
+- **Agentes en otro computador** sin SSH: hoy el agente corre donde está la pantalla.
 
 ## Si algo falla
 
-- **Sale `EADDRINUSE`:** ya hay algo en ese puerto. Ciérralo o parte con otro: `OFICINA_PUERTO=3080 node servidor.mjs`, y abre <http://127.0.0.1:3080>.
-- **Tu agente no aparece:** la pantalla y tu agente usan carpetas de datos distintas. Si definiste `OFICINA_DATOS` en una, úsala también en la otra.
+- **Dice que el puerto está ocupado:** puede que la pantalla ya esté prendida en otra ventana. Ciérrala o parte con otro: `OFICINA_PUERTO=3080 node servidor.mjs`, y abre <http://127.0.0.1:3080>.
+- **Tu agente no aparece:** la pantalla y tu agente usan carpetas de datos distintas. Con `OFICINA_DATOS` en el archivo `.env` leen siempre la misma; si la escribiste en la Terminal, tu agente también la necesita.
 - **Tu agente aparece, pero no contesta:** corre `node chat.mjs agentes`. Si no dice «escuchando», pídele que vuelva a escuchar: la espera termina con cada mensaje.
+- **Desde el teléfono sale `{"error":"No"}`:** `OFICINA_PUBLICO` no es igual al nombre de la dirección, o falta apagar y prender la pantalla.
+
+## Letras
+
+Nunito y Silkscreen van con su licencia, SIL Open Font License 1.1, en `public/fuentes`.

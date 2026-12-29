@@ -10,7 +10,7 @@ const vivas = new Set(); process.on('exit', () => { for (const h of vivas) try {
 // una pantalla corriendo. publico: el dominio (para probar lo que llega «de internet»: se le habla con http.request y la cabecera Host)
 export async function pantalla({ publico = '', mas = {} } = {}) {
   const tmp = fs.mkdtempSync(path.join(process.env.PRUEBAS_TMP || os.tmpdir(), 'agent-ui-prueba-')), puerto = await puertoLibre(), datos = path.join(tmp, 'datos'); fs.mkdirSync(datos, { recursive: true });
-  const env = { OFICINA_DATOS: datos, OFICINA_PUERTO: String(puerto), OFICINA_PUBLICO: publico, OFICINA_DUENO: 'Dueña de Prueba', ...mas };
+  const env = { OFICINA_DATOS: datos, OFICINA_PUERTO: String(puerto), OFICINA_PUBLICO: publico, OFICINA_DUENO: 'Dueña de Prueba', OFICINA_PRUEBA_SIN_ENV: '1', ...mas };
   const o = { tmp, datos, puerto, env, base: `http://127.0.0.1:${puerto}`, publico, registro: '', hijo: null };
   o.prende = async () => {
     // la entrada queda abierta hacia esta prueba: si la prueba muere, se cierra y la pantalla se apaga sola (OFICINA_PRUEBA_ATADA, en servidor.mjs)

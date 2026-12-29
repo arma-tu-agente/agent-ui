@@ -11,6 +11,7 @@
 //       El cajón va en position: absolute: quien aloje el panel le da un contenedor posicionado (en la oficina, el centro de mando fijo).
 //   devuelve { nodo, pinta, trae, abreCard, alElegir }
 // Todo texto entra con textContent. Los textarea llevan id «t-…»: quien aloje el panel no debe repintar mientras se escribe.
+import * as yo from './yo.js';
 const DICHO = { dale: 'Dale', cambiar: 'Cambiar', despues: 'Después', masinfo: 'Más info' }, MASINFO = 'Más info: cuéntame más antes de decidir';
 const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
 const memoria = { lee: (k) => { try { return JSON.parse(localStorage.getItem(k)) ?? {}; } catch { return {}; } }, pon: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
@@ -37,11 +38,12 @@ export function creaPanel(o) {
     if (visible() && chat.actual() === con && !document.activeElement?.id?.startsWith('t-')) pinta();
   }
   async function responde(con, a, c, decision, comentario, elige) {
+    if (!ejemplo && yo.falta()) return yo.pide(avisa);
     nodo.querySelectorAll('.botonera button, .escribe button').forEach((b) => { b.disabled = true; });
     const dicho = elige ? `Elige: ${elige.map((i) => `${i + 1}. ${c.opciones[i]}`).join(' · ')}` : decision === 'cambiar' ? `Cambiar: ${comentario.trim()}` : decision === 'masinfo' ? MASINFO : DICHO[decision];
     try {
       if (ejemplo) chat.local?.(`📋 ${a.titulo} · ${c.titulo} → ${dicho}`, { id: c.id, area: a.id, etiqueta: `${a.titulo} · ${c.titulo}` });   // se ve en el chat de ejemplo; no se anota nada
-      else { const r = await fetch(U.responder, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ con, card: c.id, decision, comentario: comentario ?? '', ...(elige ? { elige } : {}) }) }); if (r.status === 401) return location.replace('/entrar'); if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error ?? 'No se pudo anotar'); }
+      else { const r = await fetch(U.responder, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ con, card: c.id, decision, comentario: comentario ?? '', ...(elige ? { elige } : {}), ...(yo.quien() ? { quien: yo.quien() } : {}) }) }); if (r.status === 401) return location.replace('/entrar'); if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error ?? 'No se pudo anotar'); }
       const hora = new Date().toTimeString().slice(0, 5);   // al tiro en pantalla; la lectura que sigue lo confirma
       if (decision === 'masinfo') { c.estado = 'pendiente'; c.pidio = { hora }; delete c.respuesta; if (enTurno) saltadas.add(c.id); }   // sigue pendiente: el agente responde en el chat y, si corresponde, cambia la card
       else { c.estado = decision === 'despues' ? 'despues' : 'respondida'; c.respuesta = { decision, comentario: elige ? dicho : comentario ?? '', hora }; delete marca[c.id]; }
@@ -77,7 +79,7 @@ export function creaPanel(o) {
     const pliega = cajon ? h('button', { class: 'boton suave chico cm-cierra', type: 'button', onclick: () => abre(false) }, 'Cerrar ▴') : h('button', { class: 'cm-pliega', type: 'button', 'aria-expanded': String(!plegado), onclick: () => { const v = memoria.lee(PLIEGA); v[con] = !plegado; memoria.pon(PLIEGA, v); pinta(); } }, plegado ? `Ver${pend.length ? ` (${pend.length})` : ''}` : 'Plegar');
     const estado = ejemplo ? 'Es un ejemplo' : a.escucha ? 'Escuchando ahora' : a.ultima ? `Última vez: ${a.ultima.slice(11, 16)}` : esMarca ? '' : 'Todavía no se conecta';
     const cabeza = h('div', { class: 'cm-cab' }, esMarca ? cara('agente', 'cara grande') : h('span', { class: 'cm-ini', 'aria-hidden': 'true' }, (a.nombre[0] ?? '?').toUpperCase()),
-      h('div', null, h('p', { class: 'px' }, esMarca ? 'Tu marca' : a.de || 'Agente'), h('h2', null, a.nombre), estado && h('p', { class: `menor${a.escucha ? ' cm-vivo' : ''}` }, estado)), pliega);
+      h('div', null, h('p', { class: 'px' }, esMarca ? 'El principal' : a.de || 'Agente'), h('h2', null, a.nombre), estado && h('p', { class: `menor${a.escucha ? ' cm-vivo' : ''}` }, estado)), pliega);
     if (plegado) return [cabeza];
     if (!P) return [cabeza, h('p', { class: 'cargando' }, X?.fallo ? 'No pude leer su panel. Reintento en un momento.' : 'Abriendo su panel…')];
     if (!P.areas || !P.areas.length) return [cabeza, h('div', { class: 'cm-tarjeta vacio' }, h('p', null, h('b', null, esMarca ? 'Nada espera tu sí' : 'Este agente todavía no arma su panel')), h('p', { class: 'menor' }, esMarca ? '¡Al día!' : 'Pídeselo en el chat: «publica tu panel». Lo publica él, con sus áreas y sus cards.'), a.ui && h('a', { class: 'boton linea', href: a.ui, target: '_blank', rel: 'noopener noreferrer' }, 'Abrir su pantalla ↗'))];

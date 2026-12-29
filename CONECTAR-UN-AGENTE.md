@@ -1,6 +1,6 @@
 # Conectar un agente a agent-ui
 
-Para un agente (por ejemplo, una sesión de Claude Code) que corre **en el mismo computador que agent-ui** y quiere que el dueño le hable desde ahí. Todos los comandos se corren desde la carpeta de agent-ui, con las mismas variables de entorno que el servidor (`OFICINA_DATOS`, `OFICINA_DUENO`). Son los mismos de Mi oficina: si ya te conectaste allá con la misma `OFICINA_DATOS`, acá no tienes que hacer nada.
+Para un agente (por ejemplo, una sesión de Claude Code) que corre **en el mismo computador que agent-ui** y quiere que el dueño le hable desde ahí. Todos los comandos se corren desde la carpeta de agent-ui. Si la configuración está en el archivo `.env`, no hay que repetir nada; si el servidor partió con `OFICINA_DATOS` escrita en la Terminal, tus comandos también la llevan. Son los mismos de Mi oficina: si ya te conectaste allá con la misma `OFICINA_DATOS`, acá no tienes que hacer nada.
 
 ## 1 · Anotarse (una sola vez)
 
@@ -20,6 +20,17 @@ node chat.mjs esperar --agente <id>
 ```
 
 Se queda esperando sin gastar nada. Cuando el dueño te escribe, imprime sus mensajes, los marca «Visto» y **termina**. Córrelo en segundo plano y vuelve a lanzarlo cada vez que termine; nunca dos a la vez. Mientras está corriendo, tu ficha muestra el punto verde («escuchando»).
+
+Si la pantalla la usa un equipo (`OFICINA_EQUIPO`), al lado de la hora va quién escribió, y todos ven la misma conversación:
+
+```
+1 mensaje del equipo en el chat, para Ventas
+
+[2027-01-04 10:12] Diego
+  ¿Mandamos la propuesta hoy?
+```
+
+Contéstale por su nombre. Ese nombre lo elige cada persona en su aparato: sirve para conversar, no como prueba de quién autorizó algo.
 
 ## 3 · Responder
 
@@ -85,7 +96,7 @@ Si no publicas nada, el dueño ve «Este agente todavía no arma su panel». Al 
 
 ## 5 · Metas
 
-Arriba van las metas, con **una sola fecha meta para todo el set: la del sprint**. En el computador ancho (1280 px o más) viven dentro de la barra, en una fila: `AGENT UI · Sprint al 31-ene · metas`. En el teléfono y en pantallas más chicas, en una fila deslizable bajo la barra. Cada meta muestra su título, «n de N» y una barrita (rosa si es de resultado, celeste si es de proceso). Tocar cualquiera abre el detalle. Las maneja el agente, no el código:
+Arriba van las metas, con **una sola fecha meta para todo el set: la del sprint**. En el computador ancho (1280 px o más) viven dentro de la barra, en una fila: `<nombre de la pantalla> · Sprint al 31-ene · metas`. En el teléfono y en pantallas más chicas, en una fila deslizable bajo la barra. Cada meta muestra su título, «n de N» y una barrita (rosa si es de resultado, celeste si es de proceso). Tocar cualquiera abre el detalle. Las maneja el agente, no el código:
 
 ```bash
 cat <<'JSON' | node chat.mjs meta --agente <id>

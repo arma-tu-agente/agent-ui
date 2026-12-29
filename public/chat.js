@@ -1,5 +1,6 @@
 // Chat · la conversación del dueño con su equipo. Los textos entran con textContent; lo único que se vuelve enlace es un https:// válido.
 // Se arma una sola vez y se actualiza por partes: rehacer la caja de texto le cerraría el teclado en el teléfono.
+import * as yo from './yo.js';
 const MAX = 2000, CERCA = 5000, LEJOS = 30000, DORMIDA = 60000, PLAZO = 15000, SIN_LEER = 10 * 6e4, LINEAS = 5;
 const K0 = { borrador: 'mi-oficina-chat-borrador', salida: 'mi-oficina-chat-salida', leido: 'mi-oficina-chat-leido' };
 const memoria = { lee: (k, si) => { try { return JSON.parse(localStorage.getItem(k)) ?? si; } catch { return si; } }, pon: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
@@ -18,7 +19,7 @@ const EJEMPLO = [
   ['agente', 'Tu agente', '09:08', '¡Listo! Queda confirmada a las 10:00.'],
 ].map(([de, firma, hora, texto, card], i) => ({ id: `ejemplo-${i}`, n: i + 1, de, firma, texto, cuando: `ejemplo    T${hora}`.slice(-16), visto: de === 'dueno' ? 'sí' : null, ...(card ? { card } : {}) }));
 
-export function creaChat({ h, ico, ejemplo, alCambiar, llamar, alCard, con = 'marca', nombre = 'Tu agente', cabecera = null }) {
+export function creaChat({ h, ico, ejemplo, alCambiar, llamar, alCard, avisa, con = 'marca', nombre = 'Tu agente', cabecera = null }) {
   const otro = con !== 'marca', K = otro ? Object.fromEntries(Object.entries(K0).map(([k, v]) => [k, `${v}-${con}`])) : K0, q = otro ? `&con=${con}` : '';   // cada agente con su borrador, su salida y su «leído»
   // ---------- datos: lo guardado, lo que va saliendo y lo que ya leyó en este teléfono
   const guardados = new Map(); let salida = ejemplo ? [] : memoria.lee(K.salida, []).map((x) => ({ ...x, estado: 'fallo' })), hasta = 0, leido = ejemplo ? 0 : memoria.lee(K.leido, 0), antiguos = 0;
@@ -26,7 +27,7 @@ export function creaChat({ h, ico, ejemplo, alCambiar, llamar, alCard, con = 'ma
   if (ejemplo) for (const m of EJEMPLO) guardados.set(m.id, m);
   const ordenados = () => [...guardados.values()].sort((a, b) => a.n - b.n), deEllos = () => ordenados().filter((m) => m.de === 'agente');
   const sinLeer = () => (ejemplo ? 0 : deEllos().filter((m) => m.n > leido).length), ahora = () => Date.now() + desfase;
-  const sello = (ms) => new Date(ms + zona * 6e4).toISOString().slice(0, 19), anotaSalida = () => memoria.pon(K.salida, salida.map(({ id, texto, ms }) => ({ id, texto, ms })));
+  const sello = (ms) => new Date(ms + zona * 6e4).toISOString().slice(0, 19), anotaSalida = () => memoria.pon(K.salida, salida.map(({ id, texto, ms, quien }) => ({ id, texto, ms, quien })));
   const alCandado = () => location.replace('/entrar');
 
   async function pide(url, op) { const c = new AbortController(), t = setTimeout(() => c.abort(), PLAZO); try { return await fetch(url, { cache: 'no-store', ...op, signal: c.signal }); } finally { clearTimeout(t); } }
@@ -44,15 +45,15 @@ export function creaChat({ h, ico, ejemplo, alCambiar, llamar, alCard, con = 'ma
   async function sube(m) {
     m.estado = 'enviando'; pinta();
     try {
-      const r = await pide('/api/mensajes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: m.id, texto: m.texto, ...(otro ? { con } : {}) }), keepalive: true });
+      const r = await pide('/api/mensajes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: m.id, texto: m.texto, ...(otro ? { con } : {}), ...(m.quien ? { quien: m.quien } : {}) }), keepalive: true });
       if (r.status === 401) { m.estado = 'fallo'; return alCandado(); } if (!r.ok) throw new Error(String(r.status)); const { mensaje } = await r.json(); guardados.set(mensaje.id, mensaje); salida = salida.filter((x) => x.id !== m.id);
     } catch { if (guardados.has(m.id)) salida = salida.filter((x) => x.id !== m.id); else m.estado = 'fallo'; }
     anotaSalida(); pinta(); trae();
   }
   function envia() {
-    const texto = campo.value.trim(); if (!texto) return; campo.value = ''; if (!ejemplo) memoria.pon(K.borrador, ''); pegado = true;
+    const texto = campo.value.trim(); if (!texto) return; if (!ejemplo && yo.falta()) return yo.pide(avisa); campo.value = ''; if (!ejemplo) memoria.pon(K.borrador, ''); pegado = true;
     if (ejemplo) { const id = `ejemplo-${guardados.size}`; guardados.set(id, { id, n: guardados.size + 1, de: 'dueno', texto, cuando: `ejemplo    T${sello(Date.now()).slice(11, 16)}`.slice(-16), aqui: true }); pinta(); }
-    else { const m = { id: crypto.randomUUID(), texto, ms: ahora() }; salida.push(m); anotaSalida(); sube(m); }
+    else { const m = { id: crypto.randomUUID(), texto, ms: ahora(), quien: yo.quien() }; salida.push(m); anotaSalida(); sube(m); }
     crece(); campo.focus({ preventScroll: true });
   }
 
@@ -86,16 +87,16 @@ export function creaChat({ h, ico, ejemplo, alCambiar, llamar, alCard, con = 'ma
     return h('div', { class: 'texto con-card' }, h('button', { type: 'button', class: 'card-pild', title: 'Abrir esta card en el panel', onclick: () => alCard?.(m.card) }, h('span', { 'aria-hidden': 'true' }, '📋'), h('span', null, m.card.etiqueta)), h('span', { class: 'dijo' }, conEnlaces(dijo)));
   }
   function globo(m) {
-    const mio = m.de === 'dueno', estado = mio && h('b', { class: 'estado' });
+    const mio = m.de === 'dueno', deOtro = mio && !m.fuera && yo.equipo().length > 0 && m.firma && m.firma !== yo.quien(), estado = mio && h('b', { class: 'estado' });
     const li = h('li', { class: `msj ${mio ? 'mio' : 'suyo'}` }, !mio && h('span', { class: `retrato r-${RETRATO[m.firma] ?? 'agente'}`, 'aria-hidden': 'true' }, h('img', { src: `/arte/retrato-${RETRATO[m.firma] ?? 'agente'}.png`, alt: '' })),
-      h('div', { class: 'bulto' }, !mio && h('p', { class: 'firma' }, m.firma || nombre), m.card ? deCard(m) : h('p', { class: 'texto' }, conEnlaces(m.texto)), h('p', { class: 'pie' }, h('time', null, m.cuando.slice(11, 16)), estado)));
+      h('div', { class: 'bulto' }, deOtro && h('p', { class: 'firma' }, m.firma), !mio && h('p', { class: 'firma' }, m.firma || nombre), m.card ? deCard(m) : h('p', { class: 'texto' }, conEnlaces(m.texto)), h('p', { class: 'pie' }, h('time', null, m.cuando.slice(11, 16)), estado)));
     li.estado = estado; return li;
   }
-  const nodos = new Map();
+  const nodos = new Map(); yo.alCambiar(() => { nodos.clear(); lista.replaceChildren(); pinta(); });
   function pinta() {
     if (!ejemplo && aLaVista && !document.hidden && pegado && cargado) { const n = deEllos().at(-1)?.n ?? 0; if (n > leido) { leido = n; memoria.pon(K.leido, leido); } }
     alCambiar(sinLeer()); if (!nodo.isConnected) return;
-    const quiero = [], pon = (k, crea, arregla) => { let x = nodos.get(k); if (!x) nodos.set(k, (x = crea())); arregla?.(x); quiero.push(x); }, todos = [...ordenados(), ...(cargado || fallas ? salida.map((s) => ({ ...s, de: 'dueno', cuando: sello(s.ms), fuera: s })) : [])]; let fecha = '', antes = null;
+    const quiero = [], pon = (k, crea, arregla) => { let x = nodos.get(k); if (!x) nodos.set(k, (x = crea())); arregla?.(x); quiero.push(x); }, todos = [...ordenados(), ...(cargado || fallas ? salida.map((s) => ({ ...s, de: 'dueno', firma: s.quien ?? '', cuando: sello(s.ms), fuera: s })) : [])]; let fecha = '', antes = null;
     if (!todos.length) pon('nada', () => h('li', { class: 'nada' }, h('span', { class: 'retrato grande' }, h('img', { src: '/arte/retrato-agente.png', alt: '' })), h('h3'), h('p')), (x) => { x.children[1].textContent = cargado ? '¡Hola!' : fallas ? 'No pude abrir el chat' : 'Abriendo el chat…'; x.children[2].textContent = cargado ? 'Escribe lo que necesites y tu equipo te responde acá.' : fallas ? 'Lo intento de nuevo en unos segundos.' : ''; });
     if (antiguos && todos.length) pon('antiguos', () => h('li', { class: 'corte' }, 'Acá se ven los últimos 300 mensajes'));
     for (const m of todos) {
@@ -106,7 +107,7 @@ export function creaChat({ h, ico, ejemplo, alCambiar, llamar, alCard, con = 'ma
         const acc = x.querySelector('.reintento'); if (e === 'fallo' && !acc) x.lastElementChild.append(h('div', { class: 'reintento' }, h('button', { type: 'button', onclick: () => { const s = salida.find((q) => q.id === m.id); if (s) sube(s); } }, 'Reintentar'), h('button', { type: 'button', class: 'borra', onclick: () => { salida = salida.filter((q) => q.id !== m.id); anotaSalida(); pinta(); } }, 'Borrar'))); else if (e !== 'fallo') acc?.remove();
       });
     }
-    if (!ejemplo && ordenados().some((m) => m.de === 'dueno' && !m.visto && ahora() - Date.parse(m.cuando) > SIN_LEER)) pon('ocupado', () => h('li', { class: 'ocupado' }, otro ? `${nombre} todavía no lee esto: puede que su sesión no esté escuchando.` : 'Tu agente está ocupado. Si es urgente, escríbele por WhatsApp.'));
+    if (!ejemplo && ordenados().some((m) => m.de === 'dueno' && !m.visto && ahora() - Date.parse(m.cuando) > SIN_LEER)) pon('ocupado', () => h('li', { class: 'ocupado' }, otro ? `${nombre} todavía no lee esto: puede que su sesión no esté escuchando.` : 'Tu agente todavía no lee esto: puede que su sesión no esté escuchando.'));
     const vivos = new Set(quiero); for (const [k, x] of nodos) if (!vivos.has(x)) { x.remove(); nodos.delete(k); } quiero.forEach((x, i) => { if (lista.children[i] !== x) lista.insertBefore(x, lista.children[i] ?? null); });
     if (pegado) alFinal(); const n = sinLeer(); pildora.hidden = pegado; pildora.replaceChildren(ico('baja'), n ? `${n} ${n === 1 ? 'nuevo' : 'nuevos'}` : 'Lo último');
     linea.classList.toggle('chapa', ejemplo); linea.textContent = ejemplo ? 'Es un ejemplo' : fallas > 1 ? 'Sin conexión' : '';

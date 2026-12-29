@@ -1,6 +1,6 @@
 // agent-ui · la pestaña Agente de Mi oficina, sola: la fila de agentes y el chat (chat.js), el panel de cards (panel.js) y las metas (metas.js).
 // Esas tres piezas son las mismas de Mi oficina. Todo texto que viene del servidor entra con textContent: nunca como HTML.
-import { creaChats } from './chat.js'; import { creaPanel } from './panel.js'; import { creaFranja } from './metas.js';
+import { creaChats } from './chat.js'; import { creaPanel } from './panel.js'; import { creaFranja } from './metas.js'; import * as yo from './yo.js';
 const Q = new URLSearchParams(location.search), $ = (s) => document.querySelector(s), GRABAR = Q.get('grabar') === '1';
 const h = (tag, p, ...hijos) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(p ?? {})) { if (v == null || v === false) continue; if (k === 'class') e.className = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k === 'estilo') Object.assign(e.style, v); else e.setAttribute(k, v === true ? '' : v); } e.append(...hijos.flat(3).filter((x) => x != null && x !== false && x !== '')); return e; };
 // ---------- íconos pixel propios
@@ -55,11 +55,14 @@ function creaMando() {
 }
 
 // ---------- armar y refrescar
+const A = await fetch('/api/ajustes', { cache: 'no-store' }).then((r) => (r.status === 401 ? location.replace('/entrar') : r.json())).catch(() => null) ?? {};
+const nombre = A.nombre || 'AGENT UI', corte = nombre.lastIndexOf(' '); $('#barra .marca').replaceChildren(corte < 0 ? nombre : nombre.slice(0, corte + 1), corte < 0 ? '' : h('b', null, nombre.slice(corte + 1)));
+yo.monta(GRABAR ? [] : A.equipo ?? [], $('#quien-soy'));
 $('#btn-grabar').setAttribute('aria-pressed', String(GRABAR));
 $('#btn-grabar').addEventListener('click', () => { const u = new URL(location.href); if (GRABAR) u.searchParams.delete('grabar'); else u.searchParams.set('grabar', '1'); location.href = u; });
 const franja = creaFranja({ h, ejemplo: GRABAR, alTocar: () => modulo(true) }); $('#barra .marca').after(franja.nodo);
 let panel = null;
-const chat = creaChats({ h, ico, avisa, ejemplo: GRABAR, alCard: (c) => panel.abreCard(c), alElegir: (id) => panel?.alElegir(id), alCambiar: (n) => { document.title = `${n ? `(${n}) ` : ''}Tus agentes`; } });
+const chat = creaChats({ h, ico, avisa, ejemplo: GRABAR, alCard: (c) => panel.abreCard(c), alElegir: (id) => panel?.alElegir(id), alCambiar: (n) => { document.title = `${n ? `(${n}) ` : ''}${nombre}`; } });
 panel = creaPanel({ h, chat, avisa, cara, caja, ejemplo: GRABAR, cajon: '(max-width: 759px)' });
 $('#pantalla').replaceChildren(creaMando()); panel.pinta(); chat.muestra(true); franja.muestra(true); franja.trae();
 const refresca = () => { if (document.hidden) return; franja.trae(); panel.trae(chat.actual()); };

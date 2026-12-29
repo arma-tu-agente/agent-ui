@@ -10,11 +10,12 @@
 <link rel="stylesheet" href="/agente.css">
 <link rel="stylesheet" href="/panel.css">
 <link rel="stylesheet" href="/metas.css">
+<link rel="stylesheet" href="/marca.css">
 </head>
 <body>
 <header id="barra">
-  <span class="marca">AGENT <b>UI</b></span>
-  <div class="mandos"><button type="button" id="btn-grabar" aria-pressed="false" title="Muestra datos inventados, para grabar o mostrar la pantalla">Grabar</button></div>
+  <span class="marca"></span>
+  <div class="mandos"><label id="quien-soy" hidden><span>Soy</span><select id="soy" aria-label="Quién eres"></select></label><button type="button" id="btn-grabar" aria-pressed="false" title="Muestra datos inventados, para grabar o mostrar la pantalla">Grabar</button></div>
 </header>
 <main id="pantalla" tabindex="-1"><p class="cargando">Abriendo…</p></main>
 <div id="modulo" hidden></div>

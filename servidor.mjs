@@ -3,10 +3,10 @@
 // Si la expones a internet con un túnel, pon tu dominio en OFICINA_PUBLICO: desde ahí todo pide la clave (candado.mjs). En este computador no pide clave.
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import crypto from 'node:crypto';
 import { agentes, delDueno, esCon, esId, limpio, nuevos, sello, pinta as pintaAgente, CON, COLORES, MAX } from './mensajes.mjs';
-import { sesion, entra, crea, cierra, frenado, red, aparatoDe, pEntrar, pCrear } from './candado.mjs';
+import { sesion, entra, crea, cierra, frenado, ipDe, aparatoDe, pEntrar, pCrear } from './candado.mjs';
 import { leeMetas, ejemplo as metasEjemplo } from './metas.mjs';
 import { publicado, respuestas, conEstado, busca, anota, huella, ejemplo as panelEjemplo, DECISION, MASINFO } from './paneles.mjs';
-import { PUERTO, PUBLICO, DATOS } from './ajustes.mjs';
+import { PUERTO, PUBLICO, DATOS, DUENO, NOMBRE, EQUIPO, COLOR, COLOR2, AVISOS } from './ajustes.mjs';
 const HOST = '127.0.0.1', PUB = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public'), DECISIONES = path.join(DATOS, 'decisiones.jsonl');
 const TIPO = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.ttf': 'font/ttf', '.svg': 'image/svg+xml' };
 const SEGURO = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin', 'X-Frame-Options': 'DENY', 'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self' blob:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" };
@@ -31,14 +31,16 @@ async function recibe(req, res, campos, tope) {
   if (!d || typeof d !== 'object' || Array.isArray(d) || Object.keys(d).some((k) => !campos.includes(k))) return manda(res, 400, { error: 'Campos no válidos' }), null;
   return d;
 }
+// quién escribe: uno de los nombres de OFICINA_EQUIPO. Dice quién es, no lo prueba: la clave es la misma para todos. Sin equipo, o si una página vieja no lo manda, firma el dueño
+const quienOk = (q) => q == null || EQUIPO.includes(q), firmaDe = (q) => q ?? DUENO;
 // el chat: GET trae lo que hay después de la línea «desde»; POST guarda uno tuyo. 2.000 caracteres caben de sobra en 16 KB.
 async function mensajes(req, res, u) {
   const conOk = (c) => esCon(c) && agentes().some((a) => a.id === c);   // solo conversaciones de agentes anotados
   if (req.method === 'GET') { const d = u.searchParams.get('desde') ?? '0', c = u.searchParams.get('con') ?? CON; return /^\d{1,9}$/.test(d) && conOk(c) ? manda(res, 200, { ahora: sello(), ...nuevos(Number(d), c) }) : manda(res, 400, { error: 'Datos no válidos' }); }
   if (req.method !== 'POST') return manda(res, 405, { error: 'Solo GET o POST' });
-  const d = await recibe(req, res, ['id', 'texto', 'con'], 16384); if (!d) return; const con = d.con ?? CON;
-  const texto = typeof d.texto === 'string' ? limpio(d.texto) : ''; if (!esId(d.id) || !texto || d.texto.length > MAX || !conOk(con)) return manda(res, 400, { error: 'Datos no válidos' });
-  const r = delDueno(d.id, texto, con); return r.choque ? manda(res, 409, { error: 'Ese mensaje ya existe con otro texto' }) : manda(res, 200, { ok: true, repetido: Boolean(r.repetido), mensaje: r.mensaje });
+  const d = await recibe(req, res, ['id', 'texto', 'con', 'quien'], 16384); if (!d) return; const con = d.con ?? CON;
+  const texto = typeof d.texto === 'string' ? limpio(d.texto) : ''; if (!esId(d.id) || !texto || d.texto.length > MAX || !conOk(con) || !quienOk(d.quien)) return manda(res, 400, { error: 'Datos no válidos' });
+  const r = delDueno(d.id, texto, con, null, firmaDe(d.quien)); return r.choque ? manda(res, 409, { error: 'Ese mensaje ya existe con otro texto' }) : manda(res, 200, { ok: true, repetido: Boolean(r.repetido), mensaje: r.mensaje });
 }
 // el panel de cada agente (paneles.mjs): GET lo trae con el estado de cada card; responder una card la anota y la deja como mensaje tuyo en el chat de ese agente
 //   «masinfo» (Más info) también va al chat y se anota, pero la card sigue pendiente
@@ -50,9 +52,9 @@ async function panel(req, res, u) {
   const p = panelDe(con); return manda(res, 200, p ? { con, ...p } : { con, areas: null });
 }
 async function responderCard(req, res) {
-  const d = await recibe(req, res, ['con', 'card', 'decision', 'comentario', 'elige']); if (!d) return;
+  const d = await recibe(req, res, ['con', 'card', 'decision', 'comentario', 'elige', 'quien']); if (!d) return;
   const { con, card, decision, comentario = '', elige = null } = d;
-  if (!conOk(con) || typeof card !== 'string' || !/^[a-z0-9][a-z0-9-]{0,39}$/.test(card) || !['dale', 'cambiar', 'despues', 'masinfo'].includes(decision) || typeof comentario !== 'string' || comentario.length > 600) return manda(res, 400, { error: 'Datos no válidos' });
+  if (!conOk(con) || typeof card !== 'string' || !/^[a-z0-9][a-z0-9-]{0,39}$/.test(card) || !['dale', 'cambiar', 'despues', 'masinfo'].includes(decision) || typeof comentario !== 'string' || comentario.length > 600 || !quienOk(d.quien)) return manda(res, 400, { error: 'Datos no válidos' });
   const dicho = limpio(comentario); if (decision === 'cambiar' && !dicho) return manda(res, 400, { error: 'Falta decir qué cambiamos' });
   const p = panelDe(con), x = p && busca(p, card); if (!x) return manda(res, 400, { error: 'Esa card no está en el panel' });
   let elegidas = '';
@@ -61,7 +63,7 @@ async function responderCard(req, res) {
     elegidas = [...elige].sort((a, b) => a - b).map((i) => `${i + 1}. ${o[i]}`).join(' · ');
   }
   const etiqueta = `${x.area.titulo} · ${x.card.titulo.replace(/\s+/g, ' ')}`.slice(0, 400), dice = elegidas ? `Elige: ${elegidas}` : decision === 'cambiar' ? `Cambiar: ${dicho}` : decision === 'masinfo' ? MASINFO : DECISION[decision];
-  const texto = `📋 ${etiqueta} → ${dice}`.slice(0, MAX * 2), r = delDueno(crypto.randomUUID(), texto, con, { id: card, area: x.area.id, etiqueta }); if (!r.mensaje) return manda(res, 500, { error: 'No se pudo anotar' });
+  const texto = `📋 ${etiqueta} → ${dice}`.slice(0, MAX * 2), r = delDueno(crypto.randomUUID(), texto, con, { id: card, area: x.area.id, etiqueta }, firmaDe(d.quien)); if (!r.mensaje) return manda(res, 500, { error: 'No se pudo anotar' });
   const cuando = sello(), coment = elegidas ? `Elige: ${elegidas}` : dicho;
   anota({ cuando, con, card, area: x.area.id, huella: huella(x.card), decision, comentario: coment, mensaje: r.mensaje.id });
   if (con === CON && decision !== 'masinfo') {   // el de la marca además en decisiones.jsonl (menos «Más info», que no decide nada): es el mismo archivo donde Mi oficina deja las decisiones
@@ -76,10 +78,10 @@ async function colorAgente(req, res) {
   pintaAgente(d.con, d.color); return manda(res, 200, { ok: true, con: d.con, color: d.color });
 }
 const FORM = { 'Content-Security-Policy': SEGURO['Content-Security-Policy'].replace("form-action 'none'", "form-action 'self'"), 'X-Robots-Tag': 'noindex, nofollow' };
-const LIBRES = new Set(['/candado.css', '/candado.js', '/fuentes/Nunito.ttf', '/fuentes/Silkscreen-Regular.ttf']);
+const LIBRES = new Set(['/marca.css', '/candado.css', '/candado.js', '/fuentes/Nunito.ttf', '/fuentes/Silkscreen-Regular.ttf']);
 // Lo que llega de internet. Devuelve true si ya respondió; false si hay sesión y puede seguir.
 async function puerta(req, res, ruta) {
-  const ip = red(req.headers['cf-connecting-ip'] ?? 'sin'), ap = aparatoDe(req), html = 'text/html; charset=utf-8', irse = (a, galleta) => { manda(res, 303, '', html, { Location: a, ...(galleta ? { 'Set-Cookie': galleta } : {}), ...FORM }); return true; };
+  const ip = ipDe(req), ap = aparatoDe(req), html = 'text/html; charset=utf-8', irse = (a, galleta) => { manda(res, 303, '', html, { Location: a, ...(galleta ? { 'Set-Cookie': galleta } : {}), ...FORM }); return true; };
   if (LIBRES.has(ruta) && req.method === 'GET') return false;
   const s = sesion(req);
   if (req.method === 'POST' && ['/entrar', '/crear-clave', '/salir'].includes(ruta)) {
@@ -104,6 +106,8 @@ http.createServer(async (req, res) => {
     let u; try { u = new URL(req.url, `http://${HOST}`); } catch { return manda(res, 400, { error: 'No' }); }   // «//» y parecidas no son una dirección
     const ruta = decodeURIComponent(u.pathname);
     if (req.publico) { res.setHeader('Strict-Transport-Security', 'max-age=31536000'); res.setHeader('X-Robots-Tag', 'noindex, nofollow'); if (await puerta(req, res, ruta)) return; }
+    if (ruta === '/marca.css') return manda(res, 200, `:root { --rosa: ${COLOR}; --celeste: ${COLOR2}; }\n`, TIPO['.css']);   // tus colores (OFICINA_COLOR y OFICINA_COLOR2)
+    if (ruta === '/api/ajustes') return req.method === 'GET' ? manda(res, 200, { nombre: NOMBRE, equipo: EQUIPO }) : manda(res, 405, { error: 'Solo GET' });
     if (ruta === '/api/mensajes') return await mensajes(req, res, u);
     if (ruta === '/api/panel') return await panel(req, res, u);   // el panel del agente elegido; la puerta ya pidió la clave
     if (ruta === '/api/panel/responder') return req.method === 'POST' ? await responderCard(req, res) : manda(res, 405, { error: 'Solo POST' });
@@ -114,6 +118,7 @@ http.createServer(async (req, res) => {
     const f = path.normalize(path.join(PUB, ruta === '/' ? 'index.html' : ruta)), t = TIPO[path.extname(f)]; if (!f.startsWith(PUB + path.sep) || !t || !fs.existsSync(f)) return manda(res, 404, 'No está', 'text/plain; charset=utf-8');
     return manda(res, 200, fs.readFileSync(f), t, { 'Cache-Control': /\.(png|ttf|jpg)$/.test(f) ? 'private, max-age=3600' : 'private, no-cache' });
   } catch (e) { if (e instanceof URIError || e.codigo) return res.headersSent || manda(res, e.codigo ?? 400, { error: 'No' }); console.error(new Date().toISOString(), e); if (!res.headersSent) manda(res, 500, { error: 'Algo falló al leer' }); }
-}).listen(PUERTO, HOST, () => console.log(`agent-ui en http://${HOST}:${PUERTO} · PID ${process.pid}`));
+}).on('error', (e) => { console.error(e.code === 'EADDRINUSE' ? `El puerto ${PUERTO} ya está ocupado. Puede que la pantalla ya esté prendida; si no, elige otro: OFICINA_PUERTO=3080 node servidor.mjs` : e.message); process.exit(1); })
+  .listen(PUERTO, HOST, () => { for (const a of AVISOS) console.log(a); console.log(`${NOMBRE}: ábrela en http://${HOST}:${PUERTO}${PUBLICO ? ` o en https://${PUBLICO}` : ''}\nDatos: ${DATOS} · PID ${process.pid}`); });
 // Solo para las pruebas (OFICINA_PRUEBA_ATADA): se apaga cuando termina quien la prendió (se le cierra la entrada), así no quedan pantallas de prueba corriendo solas.
 if (process.env.OFICINA_PRUEBA_ATADA) { const chao = () => process.exit(0); process.stdin.on('end', chao); process.stdin.on('close', chao); process.stdin.on('error', chao); process.stdin.resume(); }

@@ -23,6 +23,10 @@ main:focus { outline: none; }
 .marca { font: 400 17px/1 var(--px); color: var(--blanco); text-decoration: none; padding: 14px 0; white-space: nowrap; }
 .marca b { font-weight: 400; color: var(--rosa); }
 .mandos { display: flex; gap: 8px; }
+#quien-soy { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 800; color: var(--gris); }
+#quien-soy select { height: 44px; max-width: 132px; padding: 0 8px; background: var(--consola); color: var(--blanco); border: 2px solid var(--linea); border-radius: 5px; font: inherit; font-size: 16px; }
+#quien-soy.falta select { border-color: var(--amarillo); color: var(--amarillo); }
+@media (max-width: 759px) { #quien-soy span { display: none; } #barra .marca { overflow: hidden; text-overflow: ellipsis; } }
 .mandos button { min-width: 44px; height: 44px; display: grid; place-items: center; padding: 0 10px; background: none; border: 2px solid var(--linea); border-radius: 5px; font-size: 13px; font-weight: 800; color: var(--gris); }
 .mandos button[aria-pressed=true] { border-color: var(--amarillo); color: var(--amarillo); }
 .ico { width: 24px; height: 24px; display: block; fill: currentColor; }
@@ -222,7 +226,7 @@ body.en-chat { overflow: hidden; }
 .quien .q.on { border-color: var(--celeste); background: var(--consola2); color: var(--blanco); }
 .quien .pto { width: 8px; height: 8px; border-radius: 50%; background: #5b6c8f; }
 .quien .pto.escucha { background: #4fd18b; box-shadow: 0 0 0 3px #4fd18b33; }
-.quien b { min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--rosa); color: #fff; font-size: 11.5px; line-height: 18px; text-align: center; }
+.quien b { min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--rosa); color: var(--noche); font-size: 11.5px; line-height: 18px; text-align: center; }
 .chat .cab { flex-wrap: nowrap; align-items: center; gap: 8px; margin: 8px 12px 0; padding-bottom: 8px; }
 .quien { flex: 1 1 auto; min-width: 0; margin: 0; }
 .chat .cab h2 { flex: 1 1 auto; min-width: 0; font-size: 15px; }

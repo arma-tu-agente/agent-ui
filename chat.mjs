@@ -9,7 +9,7 @@
 //   node chat.mjs meta --ver                                las metas publicadas    ·   node chat.mjs meta --actualizar-youtube   pone al día los suscriptores de la meta de YouTube
 // Sin --agente es el agente de la marca, como siempre. Cómo conectarse: CONECTAR-UN-AGENTE.md.
 import crypto from 'node:crypto'; import { agrega, agentes, conecta, dormir, esCon, esUi, late, lee, limpio, sello, CON, FIRMAS, MAX } from './mensajes.mjs'; import { filtra } from './datos.mjs'; import { valida, guarda, publicado, respuestas, conEstado, TOPE, DECISION } from './paneles.mjs';
-import * as M from './metas.mjs';
+import * as M from './metas.mjs'; import { EQUIPO } from './ajustes.mjs';
 const sale = (t) => { console.error(t); process.exit(2); }; let [orden, ...resto] = process.argv.slice(2);
 const USO = `Uso:\n  node chat.mjs esperar [--agente <id>]\n  echo "texto" | node chat.mjs responder [--agente <id>] [--firma ${FIRMAS.slice(1).join('|')}]\n  node chat.mjs conectar <id> "<Nombre>" ["de qué se ocupa"] [--ui https://…tu dominio (OFICINA_DOMINIO_UI)]\n  node chat.mjs agentes\n  node chat.mjs panel --agente <id> < panel.json\n  node chat.mjs panel --agente <id> --ver\n  node chat.mjs meta --agente <id> < metas.json\n  node chat.mjs meta --ver\n  node chat.mjs meta --actualizar-youtube`;
 const escribe = (t) => new Promise((ok, mal) => process.stdout.write(t, (e) => (e ? mal(e) : ok())));
@@ -65,7 +65,7 @@ if (orden === 'conectar') {
     if (resto.length) sale(USO);
     const sinVer = () => { late(con); return lee().mensajes.filter((m) => m.de === 'dueno' && m.con === con && !m.visto); }; let L = sinVer();
     while (!L.length) { while (!sinVer().length) await dormir(1000); await dormir(5000); L = sinVer(); }   // si otra espera se los llevó en esos 5 segundos, sigue esperando
-    await escribe(`${L.length === 1 ? '1 mensaje' : `${L.length} mensajes`} del dueño en el chat${con === CON ? '' : `, para ${yo.nombre}`}\n${L.map((m) => `\n[${m.cuando.slice(0, 10)} ${m.cuando.slice(11, 16)}]\n${m.texto.split('\n').map((x) => `  ${x}`).join('\n')}\n${m.card ? `  (respuesta a tu card «${m.card.id}», área «${m.card.area}»)\n` : ''}`).join('')}`);
+    await escribe(`${L.length === 1 ? '1 mensaje' : `${L.length} mensajes`} ${EQUIPO.length ? 'del equipo' : 'del dueño'} en el chat${con === CON ? '' : `, para ${yo.nombre}`}\n${L.map((m) => `\n[${m.cuando.slice(0, 10)} ${m.cuando.slice(11, 16)}]${EQUIPO.length ? ` ${m.firma}` : ''}\n${m.texto.split('\n').map((x) => `  ${x}`).join('\n')}\n${m.card ? `  (respuesta a tu card «${m.card.id}», área «${m.card.area}»)\n` : ''}`).join('')}`);
     for (const m of L) agrega({ id: m.id, visto: sello() });   // recién después de imprimirlos: «Visto» es que alguien los leyó
   } else {
     const f = opcion('firma'); if (resto.length) sale(USO); if (f && con !== CON) sale('La firma es solo para el agente de la marca: los demás firman con su nombre.');

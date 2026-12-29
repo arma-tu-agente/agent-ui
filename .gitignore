@@ -5,3 +5,4 @@ datos-ejemplo/oficina/
 node_modules/
 .env
 .env.*
+.palabras-privadas

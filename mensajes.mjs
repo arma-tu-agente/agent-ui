@@ -3,9 +3,9 @@
 //   «con» dice con qué agente es la conversación. Sin «con» es la de siempre, la del agente de la marca ('marca').
 //   «card» (opcional) enlaza el mensaje con una card del panel del agente: { id, area, etiqueta }. Lo escribe /api/panel/responder.
 // El lugar de cada línea en el archivo (n) sirve de marcador: «dame lo que hay después de la línea 40».
-import fs from 'node:fs'; import path from 'node:path'; import { DATOS, DUENO, DOMINIO_UI } from './ajustes.mjs';
+import fs from 'node:fs'; import path from 'node:path'; import { DATOS, DUENO, DOMINIO_UI, AGENTE } from './ajustes.mjs';
 export const DIR = DATOS, ARCHIVO = path.join(DIR, 'mensajes.jsonl');
-export const FIRMAS = ['Tu agente', 'Productor', 'Revisor', 'Conector', 'Radar', 'Contador', 'Archivero'], MAX = 2000, ULTIMOS = 300;
+export const FIRMAS = [AGENTE, 'Productor', 'Revisor', 'Conector', 'Radar', 'Contador', 'Archivero'], MAX = 2000, ULTIMOS = 300;
 export const esId = (x) => typeof x === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(x);
 export const CON = 'marca', esCon = (x) => typeof x === 'string' && /^[a-z][a-z0-9-]{1,23}$/.test(x);
 const CARD = /^[a-z0-9][a-z0-9-]{0,39}$/;
@@ -48,9 +48,9 @@ export function nuevos(desde, con = CON) {
   return { hasta: v.total, reinicia, antiguos: Math.max(0, M.length - ULTIMOS), mensajes: M.slice(-ULTIMOS), vistos: Object.fromEntries(v.vistos.filter((x) => x.n > d && suyos.has(x.id)).map((x) => [x.id, x.visto])) };
 }
 // guarda uno tuyo (del dueño de la oficina). El mismo id dos veces es un reintento: no se repite.
-export function delDueno(id, texto, con = CON, card = null) {
+export function delDueno(id, texto, con = CON, card = null, firma = DUENO) {   // firma: quién del equipo lo escribió (OFICINA_EQUIPO)
   const ya = lee().mensajes.find((m) => m.id === id); if (ya) return ya.de === 'dueno' && ya.texto === texto && ya.con === con ? { mensaje: ya, repetido: true } : { choque: true };
-  agrega({ id, cuando: sello(), de: 'dueno', firma: DUENO, texto, ...(con === CON ? {} : { con }), ...(esCard(card) ? { card } : {}) }); return { mensaje: lee().mensajes.find((m) => m.id === id) };
+  agrega({ id, cuando: sello(), de: 'dueno', firma, texto, ...(con === CON ? {} : { con }), ...(esCard(card) ? { card } : {}) }); return { mensaje: lee().mensajes.find((m) => m.id === id) };
 }
 
 // ---------- los agentes que se conectan a la oficina. El de la marca está siempre; los demás se anotan con «node chat.mjs conectar».
@@ -69,7 +69,7 @@ export function pinta(id, color) {
 }
 export function agentes() {
   let L = []; try { L = JSON.parse(fs.readFileSync(REGISTRO, 'utf8')).agentes; } catch {}
-  const todos = [{ id: CON, nombre: 'Tu agente', de: 'Tu marca' }, ...(Array.isArray(L) ? L : []).filter((a) => a && esCon(a.id) && a.id !== CON && typeof a.nombre === 'string' && a.nombre.trim()).slice(0, 12).map((a) => ({ id: a.id, nombre: limpio(a.nombre).slice(0, 24), de: limpio(a.de ?? '').slice(0, 40), ...(esUi(a.ui) ? { ui: a.ui } : {}) }))];
+  const todos = [{ id: CON, nombre: AGENTE, de: 'El principal' }, ...(Array.isArray(L) ? L : []).filter((a) => a && esCon(a.id) && a.id !== CON && typeof a.nombre === 'string' && a.nombre.trim()).slice(0, 12).map((a) => ({ id: a.id, nombre: limpio(a.nombre).slice(0, 24), de: limpio(a.de ?? '').slice(0, 40), ...(esUi(a.ui) ? { ui: a.ui } : {}) }))];
   const C = colores();
   return todos.map((a) => { let t = 0; try { t = fs.statSync(path.join(PRESENCIA, a.id)).mtimeMs; } catch {} return { ...a, ...(COLORES.includes(C[a.id]) ? { color: C[a.id] } : {}), escucha: Date.now() - t < ESCUCHA, ultima: t ? sello(new Date(t)) : null }; });
 }
