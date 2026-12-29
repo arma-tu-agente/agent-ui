@@ -17,7 +17,7 @@ Es la pestaña «Agente» de [mi-oficina](https://github.com/arma-tu-agente/mi-o
 
 ## Pártelo en 5 minutos
 
-Necesitas un Mac, [Node](https://nodejs.org) 22.13 o más nuevo, Git y acceso a este repo (es privado: entra con la cuenta de GitHub que invitaron). No hay nada más que instalar.
+Necesitas un Mac, [Node](https://nodejs.org) 22.13 o más nuevo y Git. No hay nada más que instalar.
 
 En la Terminal:
 
