@@ -176,3 +176,9 @@ Desde internet siempre pide clave. Mientras no la crees, esa dirección no muest
 ## Letras
 
 Nunito y Silkscreen van con su licencia, SIL Open Font License 1.1, en `public/fuentes`.
+
+## Licencia
+
+**Úsala en lo tuyo, también en tu empresa.** Puedes cambiarla y compartirla con esta misma licencia. Lo que no puedes es venderla ni ofrecer con ella un producto o servicio que compita con este o con los de Villelabs.
+
+Es la [PolyForm Shield 1.0.0](LICENSE.md): este resumen ayuda a leerla, pero manda el texto completo. © 2026 Álvaro Villena, Villelabs. Las letras Nunito y Silkscreen van con su propia licencia, SIL Open Font License 1.1.
