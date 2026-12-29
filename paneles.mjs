@@ -8,7 +8,7 @@ import { DIR, CON, limpio, sello } from './mensajes.mjs'; import { filtra } from
 export const PANELES = path.join(DIR, 'paneles'), RESPUESTAS = path.join(PANELES, 'respuestas.jsonl');
 export const TOPE = { areas: 12, cards: 30, opciones: 6, area: 60, titulo: 300, detalle: 600, pregunta: 300, opcion: 300, bytes: 262144 };
 const ID = /^[a-z0-9][a-z0-9-]{0,39}$/, DESPUES = 3 * 36e5;
-export const DECISION = { dale: 'Dale', cambiar: 'Cambiar', despues: 'Después', masinfo: 'Más info' };
+export const DECISION = { dale: 'Dale', cambiar: 'Cambiar', despues: 'Después', masinfo: 'Más info', descartar: 'Descartar' };
 // «Más info» no contesta la card: se anota, la card sigue pendiente y muestra «Pediste más info» hasta que el agente cambie su texto (o el dueño conteste otra cosa)
 export const MASINFO = 'Más info: cuéntame más antes de decidir';
 
@@ -28,14 +28,15 @@ export function valida(crudo, con) {
   const areas = [], ids = new Set(), aIds = new Set();
   for (const [i, a] of d.areas.entries()) {
     const da = `Área ${i + 1}`; if (!a || typeof a !== 'object' || Array.isArray(a)) return mal(`${da}: tiene que ser un objeto.`);
-    const sobra = Object.keys(a).find((k) => !['id', 'titulo', 'cards'].includes(k)); if (sobra) return mal(`${da}: no conozco el campo «${sobra}».`);
+    const sobra = Object.keys(a).find((k) => !['id', 'titulo', 'cards', 'turno'].includes(k)); if (sobra) return mal(`${da}: no conozco el campo «${sobra}».`);
     if (typeof a.id !== 'string' || !ID.test(a.id)) return mal(`${da}: el id va en minúsculas, números o guiones (hasta 40).`); if (aIds.has(a.id)) return mal(`${da}: el id «${a.id}» está repetido.`); aIds.add(a.id);
     const t = texto(a.titulo, TOPE.area, `${da} (${a.id}), título`); if (t.e) return mal(t.e);
+    if (a.turno != null && typeof a.turno !== 'boolean') return mal(`${da} (${a.id}): «turno» es true o false.`);
     if (!Array.isArray(a.cards)) return mal(`${da} (${a.id}): «cards» tiene que ser una lista (puede ir vacía).`); if (a.cards.length > TOPE.cards) return mal(`${da} (${a.id}): ${a.cards.length} cards, el tope es ${TOPE.cards}.`);
     const cards = [];
     for (const [j, c] of a.cards.entries()) {
       const dc = `${da} (${a.id}), card ${j + 1}`; if (!c || typeof c !== 'object' || Array.isArray(c)) return mal(`${dc}: tiene que ser un objeto.`);
-      const s2 = Object.keys(c).find((k) => !['id', 'titulo', 'detalle', 'pregunta', 'opciones', 'modo'].includes(k)); if (s2) return mal(`${dc}: no conozco el campo «${s2}».`);
+      const s2 = Object.keys(c).find((k) => !['id', 'titulo', 'detalle', 'pregunta', 'opciones', 'modo', 'turno'].includes(k)); if (s2) return mal(`${dc}: no conozco el campo «${s2}».`);
       if (typeof c.id !== 'string' || !ID.test(c.id)) return mal(`${dc}: el id va en minúsculas, números o guiones (hasta 40).`); if (ids.has(c.id)) return mal(`${dc}: el id «${c.id}» está repetido (tiene que ser único en todo el panel).`); ids.add(c.id);
       const x = { id: c.id };
       for (const [k, tope, opc] of [['titulo', TOPE.titulo, false], ['detalle', TOPE.detalle, true], ['pregunta', TOPE.pregunta, true]]) { const r = texto(c[k], tope, `${dc} (${c.id}), ${k}`, opc); if (r.e) return mal(r.e); if (r.v) x[k] = r.v; }
@@ -44,6 +45,8 @@ export function valida(crudo, con) {
         const o = []; for (const [k, v] of c.opciones.entries()) { const r = texto(v, TOPE.opcion, `${dc} (${c.id}), opción ${k + 1}`); if (r.e) return mal(r.e); o.push(r.v); } if (o.length) x.opciones = o;
       }
       if (c.modo != null) { if (!['una', 'varias'].includes(c.modo)) return mal(`${dc} (${c.id}): «modo» es "una" o "varias".`); if (x.opciones) x.modo = c.modo; }
+      if (c.turno != null && typeof c.turno !== 'boolean') return mal(`${dc} (${c.id}): «turno» es true o false.`);
+      if (c.turno === false || (a.turno === false && c.turno !== true)) x.turno = false;   // se ve en el panel, pero no se decide en el turno (algo por hacer, por ejemplo). No cambia la huella
       cards.push(x);
     }
     areas.push({ id: a.id, titulo: t.v, cards });

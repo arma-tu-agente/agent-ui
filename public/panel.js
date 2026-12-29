@@ -11,8 +11,8 @@
 //       El cajón va en position: absolute: quien aloje el panel le da un contenedor posicionado (en la oficina, el centro de mando fijo).
 //   devuelve { nodo, pinta, trae, abreCard, alElegir }
 // Todo texto entra con textContent. Los textarea llevan id «t-…»: quien aloje el panel no debe repintar mientras se escribe.
-import * as yo from './yo.js';
-const DICHO = { dale: 'Dale', cambiar: 'Cambiar', despues: 'Después', masinfo: 'Más info' }, MASINFO = 'Más info: cuéntame más antes de decidir';
+import * as yo from './yo.js'; import * as AP from './aplaza.js';
+const DICHO = { dale: 'Dale', cambiar: 'Cambiar', despues: 'Después', masinfo: 'Más info', descartar: 'Descartar' }, MASINFO = 'Más info: cuéntame más antes de decidir';
 const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
 const memoria = { lee: (k) => { try { return JSON.parse(localStorage.getItem(k)) ?? {}; } catch { return {}; } }, pon: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
 
@@ -21,13 +21,14 @@ export function creaPanel(o) {
   const cara = o.cara ?? ((q, c = 'cara') => h('img', { class: c, src: `/arte/retrato-${q}.png`, alt: '' })), caja = o.caja ?? ((e) => h('span', { class: 'caja', 'aria-hidden': 'true' }, e ? '✓' : null));
   const visible = o.visible ?? (() => nodo.isConnected), quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const nodo = h('section', { class: 'cm-panel', 'aria-label': 'Panel del agente' });
-  const PANEL = new Map(), vista = {}, escribe = {}, marca = {}, otraVez = new Set(), saltadas = new Set(); let enTurno = false, hechas = 0, total = 0, conVisto = null;
+  const PANEL = new Map(), vista = {}, escribe = {}, marca = {}, otraVez = new Set(), saltadas = new Set(); const porque = {}, fuera = (c) => AP.enPausa(`${chat.actual()}:${c.id}`);   // porque: el motivo que se escribe al descartar; fuera: descartadas que todavía se pueden deshacer
+  let enTurno = false, hechas = 0, total = 0, conVisto = null;
   // el cajón del celular: parte plegado y se pliega solo al contestar
   const mq = typeof o.cajon === 'string' ? matchMedia(o.cajon) : o.cajon ?? null, enCajon = () => !!mq?.matches; let abierto = false;
   const abre = (si) => { abierto = si; pinta(); requestAnimationFrame(() => nodo.querySelector(si ? '.cm-cierra' : '.cm-barra')?.focus({ preventScroll: true })); };
   mq?.addEventListener?.('change', () => { abierto = false; if (visible()) pinta(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && abierto && enCajon() && visible()) abre(false); });
-  const todas = (P) => (P?.areas ?? []).flatMap((a) => a.cards.map((c) => ({ a, c }))), pendientes = (P) => todas(P).filter((x) => x.c.estado === 'pendiente');
+  const todas = (P) => (P?.areas ?? []).flatMap((a) => a.cards.map((c) => ({ a, c }))), pendientes = (P) => todas(P).filter((x) => x.c.estado === 'pendiente' && x.c.turno !== false && !fuera(x.c));
   const nombreDe = (con) => chat.lista().find((x) => x.id === con)?.nombre ?? 'tu agente';
 
   async function trae(con = chat.actual(), ya) {
@@ -43,7 +44,7 @@ export function creaPanel(o) {
     const dicho = elige ? `Elige: ${elige.map((i) => `${i + 1}. ${c.opciones[i]}`).join(' · ')}` : decision === 'cambiar' ? `Cambiar: ${comentario.trim()}` : decision === 'masinfo' ? MASINFO : DICHO[decision];
     try {
       if (ejemplo) chat.local?.(`📋 ${a.titulo} · ${c.titulo} → ${dicho}`, { id: c.id, area: a.id, etiqueta: `${a.titulo} · ${c.titulo}` });   // se ve en el chat de ejemplo; no se anota nada
-      else { const r = await fetch(U.responder, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ con, card: c.id, decision, comentario: comentario ?? '', ...(elige ? { elige } : {}), ...(yo.quien() ? { quien: yo.quien() } : {}) }) }); if (r.status === 401) return location.replace('/entrar'); if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error ?? 'No se pudo anotar'); }
+      else { const r = await fetch(U.responder, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ con, card: c.id, decision, comentario: comentario ?? '', ...(elige ? { elige } : {}), ...(yo.quien() ? { quien: yo.quien() } : {}) }) }); if (r.status === 401) return location.replace('/entrar'); if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error ?? 'No se pudo anotar'); }
       const hora = new Date().toTimeString().slice(0, 5);   // al tiro en pantalla; la lectura que sigue lo confirma
       if (decision === 'masinfo') { c.estado = 'pendiente'; c.pidio = { hora }; delete c.respuesta; if (enTurno) saltadas.add(c.id); }   // sigue pendiente: el agente responde en el chat y, si corresponde, cambia la card
       else { c.estado = decision === 'despues' ? 'despues' : 'respondida'; c.respuesta = { decision, comentario: elige ? dicho : comentario ?? '', hora }; delete marca[c.id]; }
@@ -52,12 +53,30 @@ export function creaPanel(o) {
       if (!ejemplo) { trae(con, true); o.alResponder?.(con); }
     } catch (e) { avisa(`${e.message}. Prueba de nuevo.`); pinta(); }
   }
+  // descartar: sale a los 5 segundos si no la deshace. No vuelve sola
+  function descarta(con, a, c) {
+    const com = porque[c.id]?.trim() ?? '', k = `${con}:${c.id}`; if (ejemplo) { delete porque[c.id]; return responde(con, a, c, 'descartar', com); } if (yo.falta()) return yo.pide(avisa);
+    const turno = enTurno, devuelve = () => { if (turno && enTurno) hechas = Math.max(0, hechas - 1); }; document.activeElement?.blur(); if (turno) hechas++;
+    AP.aplaza(k, async () => {
+      try {
+        const r = await fetch(U.responder, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ con, card: c.id, decision: 'descartar', comentario: com, ...(yo.quien() ? { quien: yo.quien() } : {}) }) }); if (r.status === 401) return location.replace('/entrar'); if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error ?? 'No se pudo anotar');
+        c.estado = 'respondida'; c.respuesta = { decision: 'descartar', comentario: com, hora: new Date().toTimeString().slice(0, 5) }; delete porque[c.id]; otraVez.delete(c.id); chat.refresca?.(); trae(con, true);
+      } catch (e) { devuelve(); avisa(`${e instanceof TypeError ? 'No hay conexión' : e.message}. Sigue pendiente.`); }
+      if (visible() && !document.activeElement?.id?.startsWith('t-')) pinta();
+    });
+    avisa('Descartada', h('button', { type: 'button', onclick: () => { if (!AP.deshaz(k)) return avisa('Ya salió: contéstala de nuevo si cambiaste de idea'); delete porque[c.id]; devuelve(); pinta(); avisa('Listo, sigue pendiente'); } }, 'Deshacer')); pinta();
+  }
   // una card abierta: lo que pregunta el agente, sus opciones y Dale / Cambiar / Después
   function card(con, a, c, pos) {
     const P = PANEL.get(con)?.d, ya = c.estado !== 'pendiente' && !otraVez.has(c.id), r = c.respuesta, tid = `t-panel-${con}-${c.id}`;
     if (c.opciones && !marca[c.id]) marca[c.id] = new Set(c.modo === 'varias' ? c.opciones.map((_, i) => i) : []);
     let cuerpo;
-    if (ya) cuerpo = [h('p', { class: 'ya' }, `Dijiste: ${DICHO[r.decision] ?? r.decision}${r.comentario && !r.comentario.startsWith('Elige') ? `, «${r.comentario}»` : r.comentario ? `. ${r.comentario}` : ''}${r.hora ? `, ${r.hora}` : ''}`), h('button', { class: 'boton suave chico', type: 'button', onclick: () => { otraVez.add(c.id); pinta(); } }, 'Contestar de nuevo')];
+    if (!ya && c.turno === false) cuerpo = null;
+    else if (!ya && fuera(c)) cuerpo = [h('p', { class: 'ya' }, 'Descartada. Sale en un momento.'), h('button', { class: 'boton suave chico', type: 'button', onclick: () => { AP.deshaz(`${con}:${c.id}`); delete porque[c.id]; pinta(); } }, 'Deshacer')];
+    else if (!ya && c.id in porque) {
+      const t = h('textarea', { id: tid, maxlength: 200, placeholder: 'Tipo: «no es el momento»' }); t.value = porque[c.id]; t.addEventListener('input', () => { porque[c.id] = t.value; });
+      cuerpo = h('div', { class: 'escribe' }, h('label', { for: tid }, '¿Por qué no? (opcional)'), t, h('p', { class: 'nota' }, 'Sale de tu turno y no vuelve sola. No se borra nada.'), h('div', { class: 'botonera' }, h('button', { class: 'boton linea', type: 'button', onclick: () => descarta(con, a, c) }, 'Descartar'), h('button', { class: 'boton suave', type: 'button', onclick: () => { delete porque[c.id]; pinta(); } }, 'Volver')));
+    } else if (ya) cuerpo = [h('p', { class: 'ya' }, `Dijiste: ${DICHO[r.decision] ?? r.decision}${r.comentario && !r.comentario.startsWith('Elige') ? `, «${r.comentario}»` : r.comentario ? `. ${r.comentario}` : ''}${r.hora ? `, ${r.hora}` : ''}`), h('button', { class: 'boton suave chico', type: 'button', onclick: () => { otraVez.add(c.id); pinta(); } }, 'Contestar de nuevo')];
     else if (c.id in escribe) {
       const t = h('textarea', { id: tid, maxlength: 600, placeholder: 'Tipo: «más corto» o «mejor el jueves»' }); t.value = escribe[c.id]; t.addEventListener('input', () => { escribe[c.id] = t.value; });
       t.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); if (t.value.trim()) responde(con, a, c, 'cambiar', t.value); } });
@@ -67,10 +86,10 @@ export function creaPanel(o) {
       cuerpo = [c.opciones && h('div', { class: 'opciones' }, c.opciones.map((op, i) => h('button', { type: 'button', 'aria-pressed': String(marca[c.id].has(i)), onclick: () => { const m = marca[c.id]; if (c.modo !== 'varias') { const y = m.has(i); m.clear(); if (!y) m.add(i); } else if (!m.delete(i)) m.add(i); pinta(); } }, caja(marca[c.id].has(i) ? 'si' : ''), h('span', null, op)))),
         c.pidio && h('p', { class: 'pidio' }, `Pediste más info${c.pidio.hora ? ` a las ${c.pidio.hora}` : ''}. Te responde en el chat.`),
         h('div', { class: 'botonera cuatro' }, h('button', { class: 'boton', type: 'button', onclick: dale }, 'Dale'), h('button', { class: 'boton linea', type: 'button', onclick: () => { escribe[c.id] = ''; pinta(); document.getElementById(tid)?.focus(); } }, 'Cambiar'),
-          h('button', { class: 'boton linea', type: 'button', title: 'Le pide al agente que te cuente más en el chat. La card sigue pendiente.', onclick: () => responde(con, a, c, 'masinfo', '') }, 'Más info'), h('button', { class: 'boton suave', type: 'button', onclick: () => responde(con, a, c, 'despues', '') }, 'Después'))];
+          h('button', { class: 'boton linea', type: 'button', title: 'Le pide al agente que te cuente más en el chat. La card sigue pendiente.', onclick: () => responde(con, a, c, 'masinfo', '') }, 'Más info'), h('button', { class: 'boton suave', type: 'button', onclick: () => responde(con, a, c, 'despues', '') }, 'Después'), h('button', { class: 'boton suave', type: 'button', title: 'La saca de tu turno. No vuelve sola.', onclick: () => { porque[c.id] = ''; pinta(); document.getElementById(tid)?.focus(); } }, 'Descartar'))];
     }
-    const art = h('article', { class: 'cm-card', id: `card-${con}-${c.id}`, tabindex: '-1' }, enTurno && h('p', { class: 'etq' }, h('span', null, a.titulo), pos && h('span', null, pos)), h('h3', null, c.titulo), c.detalle && h('p', { class: 'det' }, c.detalle), !ya && c.pregunta && !(c.id in escribe) && h('p', { class: 'preg' }, c.pregunta), cuerpo,
-      h('p', { class: 'nota' }, ejemplo ? 'Es un ejemplo: no se anota.' : `Tu respuesta llega al chat de ${nombreDe(con)}.`));
+    const art = h('article', { class: 'cm-card', id: `card-${con}-${c.id}`, tabindex: '-1' }, enTurno && h('p', { class: 'etq' }, h('span', null, a.titulo), pos && h('span', null, pos)), h('h3', null, c.titulo), c.detalle && h('p', { class: 'det' }, c.detalle), !ya && c.pregunta && c.turno !== false && !(c.id in escribe) && !(c.id in porque) && h('p', { class: 'preg' }, c.pregunta), cuerpo,
+      h('p', { class: 'nota' }, !ya && c.turno === false ? 'Esto no se decide acá: es algo por hacer.' : ejemplo ? 'Es un ejemplo: no se anota.' : `Tu respuesta llega al chat de ${nombreDe(con)}.`));
     o.engancha?.(art, con, c, P);   // quien aloje el panel puede colgarle algo (la oficina: abrir la pieza de esa tarjeta)
     return art;
   }

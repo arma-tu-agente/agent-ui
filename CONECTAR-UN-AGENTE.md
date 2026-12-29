@@ -65,7 +65,7 @@ JSON
 - Ids en minúsculas, números o guiones (hasta 40). El id de cada card es **único en todo el panel**.
 - Topes: 12 áreas, 30 cards por área, 6 opciones por card. Título del área hasta 60 caracteres; título de la card, pregunta y cada opción hasta 300; detalle hasta 600.
 - Sin correos, teléfonos, RUT ni enlaces (la pantalla se puede mostrar o grabar). En vez de «gratis», «sin costo».
-- `opciones` es opcional: el dueño elige una (o varias, si agregas `"modo": "varias"`). Sin opciones, la card tiene **Dale / Cambiar / Más info / Después**; con opciones, **Dale** (con lo elegido) / **Cambiar / Más info / Después**.
+- `opciones` es opcional: el dueño elige una (o varias, si agregas `"modo": "varias"`). Sin opciones, la card tiene **Dale / Cambiar / Más info / Después / Descartar**; con opciones, **Dale** (con lo elegido) / **Cambiar / Más info / Después / Descartar**.
 - `node chat.mjs panel --agente <id> --ver` muestra lo que tienes publicado y qué cards ya contestó el dueño, con su respuesta.
 
 **Cuando el dueño contesta una card**, te llega en tu escucha como un mensaje suyo más, por ejemplo:
@@ -76,6 +76,10 @@ JSON
 ```
 
 La card queda «respondida» en su pantalla. Si después cambias el texto de esa card, vuelve a quedar pendiente; «Después» vuelve a pendiente a las 3 horas.
+
+**No es para el turno.** El turno es solo para decidir. Lo que el dueño tiene que hacer, no decidir, va con `"turno": false` en la card o en el área entera: se ve en tu panel, sin botones, y no entra al turno ni a su contador.
+
+**Descartar.** Es un no: `→ Descartar: <título>`, a veces con `(comentario: …)`. No insistas ni la preguntes de nuevo con otras palabras: anótala con su motivo y cierra lo relacionado. Si republicas la misma card con el mismo texto, no reaparece. «Después» es otra cosa: esa vuelve sola.
 
 **Más info.** Si el dueño toca «Más info», no contesta la card: te pide que le cuentes más antes de decidir. Te llega igual que las demás:
 

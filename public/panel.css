@@ -20,7 +20,7 @@
 .cm-card h3 { font-size: 16px; line-height: 1.25; overflow-wrap: anywhere; } .cm-card .det { margin-top: 5px; font-size: 14px; line-height: 1.35; color: var(--blanco); white-space: pre-wrap; overflow-wrap: anywhere; } .cm-card .preg { margin: 9px 0 6px; font-weight: 900; font-size: 15px; color: var(--amarillo); }
 .cm-card .ya { margin: 8px 0 6px; font-weight: 800; font-size: 14px; color: #4fd18b; overflow-wrap: anywhere; } .cm-card .opciones { gap: 5px; } .cm-card .opciones button { min-height: 38px; padding: 6px 8px; font-size: 14px; grid-template-columns: 18px 1fr; gap: 7px; }
 .cm-card .botonera { gap: 6px; margin-top: 8px; } .cm-card .botonera .boton, .cm-card .botonera .boton:first-child { min-height: 40px; padding: 4px 6px; font-size: 15px; } .cm-card .botonera .boton:first-child { font-size: 17px; }
-.cm-card .botonera.cuatro { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; } .cm-card .botonera.cuatro .boton:not(:first-child) { padding-inline: 1px; font-size: 13px; letter-spacing: -.01em; white-space: nowrap; }
+.cm-card .botonera.cuatro { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; } .cm-card .botonera.cuatro .boton:not(:first-child) { padding-inline: 2px; font-size: 14px; letter-spacing: -.01em; white-space: nowrap; }
 .cm-card .pidio { margin: 6px 0 0; padding: 5px 8px; border-left: 3px solid var(--celeste); background: var(--consola2); font-size: 13.5px; font-weight: 800; color: var(--celeste); }
 .cm-c.pidio i { background: var(--celeste); } .cm-c.pidio small { color: var(--celeste); }
 .cm-card .escribe { margin-top: 8px; gap: 6px; } .cm-card .escribe textarea { min-height: 76px; padding: 8px; font-size: 15px; } .cm-card .nota { margin-top: 8px; font-size: 12px; } .cm-card .pz-abre { margin-top: 8px; }

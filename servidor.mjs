@@ -54,7 +54,7 @@ async function panel(req, res, u) {
 async function responderCard(req, res) {
   const d = await recibe(req, res, ['con', 'card', 'decision', 'comentario', 'elige', 'quien']); if (!d) return;
   const { con, card, decision, comentario = '', elige = null } = d;
-  if (!conOk(con) || typeof card !== 'string' || !/^[a-z0-9][a-z0-9-]{0,39}$/.test(card) || !['dale', 'cambiar', 'despues', 'masinfo'].includes(decision) || typeof comentario !== 'string' || comentario.length > 600 || !quienOk(d.quien)) return manda(res, 400, { error: 'Datos no válidos' });
+  if (!conOk(con) || typeof card !== 'string' || !/^[a-z0-9][a-z0-9-]{0,39}$/.test(card) || !['dale', 'cambiar', 'despues', 'masinfo', 'descartar'].includes(decision) || typeof comentario !== 'string' || comentario.length > 600 || !quienOk(d.quien)) return manda(res, 400, { error: 'Datos no válidos' });
   const dicho = limpio(comentario); if (decision === 'cambiar' && !dicho) return manda(res, 400, { error: 'Falta decir qué cambiamos' });
   const p = panelDe(con), x = p && busca(p, card); if (!x) return manda(res, 400, { error: 'Esa card no está en el panel' });
   let elegidas = '';
@@ -62,7 +62,7 @@ async function responderCard(req, res) {
     const o = x.card.opciones ?? []; if (decision !== 'dale' || !Array.isArray(elige) || !elige.length || elige.length > o.length || elige.some((i) => !Number.isInteger(i) || i < 0 || i >= o.length) || new Set(elige).size !== elige.length || (x.card.modo !== 'varias' && elige.length > 1)) return manda(res, 400, { error: 'Opciones no válidas' });
     elegidas = [...elige].sort((a, b) => a - b).map((i) => `${i + 1}. ${o[i]}`).join(' · ');
   }
-  const etiqueta = `${x.area.titulo} · ${x.card.titulo.replace(/\s+/g, ' ')}`.slice(0, 400), dice = elegidas ? `Elige: ${elegidas}` : decision === 'cambiar' ? `Cambiar: ${dicho}` : decision === 'masinfo' ? MASINFO : DECISION[decision];
+  const etiqueta = `${x.area.titulo} · ${x.card.titulo.replace(/\s+/g, ' ')}`.slice(0, 400), dice = elegidas ? `Elige: ${elegidas}` : decision === 'cambiar' ? `Cambiar: ${dicho}` : decision === 'masinfo' ? MASINFO : `${decision === 'descartar' ? `Descartar: ${x.card.titulo.replace(/\s+/g, ' ')}` : DECISION[decision]}${decision !== 'cambiar' && dicho ? ` (comentario: ${dicho.replace(/\s+/g, ' ')})` : ''}`;
   const texto = `📋 ${etiqueta} → ${dice}`.slice(0, MAX * 2), r = delDueno(crypto.randomUUID(), texto, con, { id: card, area: x.area.id, etiqueta }, firmaDe(d.quien)); if (!r.mensaje) return manda(res, 500, { error: 'No se pudo anotar' });
   const cuando = sello(), coment = elegidas ? `Elige: ${elegidas}` : dicho;
   anota({ cuando, con, card, area: x.area.id, huella: huella(x.card), decision, comentario: coment, mensaje: r.mensaje.id });

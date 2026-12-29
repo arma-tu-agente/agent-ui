@@ -9,7 +9,7 @@ Es parte de Arma tu Agente. ¡Préndela y saluda a tu equipo!
 ## Qué puedes hacer
 
 - **Conversar** con cada agente por separado y ver cuándo leyó tu mensaje.
-- **Responder sus cards** con «Dale», «Cambiar», «Más info» o «Después».
+- **Responder sus cards** con «Dale», «Cambiar», «Más info», «Después» o «Descartar», que tiene 5 segundos para deshacer.
 - **Ver tus metas** arriba, con cuánto llevas y la fecha del sprint.
 - **Saber quién está escuchando** antes de escribirle.
 
